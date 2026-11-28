@@ -661,6 +661,17 @@ html[data-theme='dark'] .quick__icon { color: var(--pc-primary-deep); }
 
 /* 바코드·TV 성분 덮는 화면 */
 .scan-sheet__camera { margin-top: 16px; padding: 12px; }
+/* 카메라 칸: 안의 영상은 3배 폭으로 배치하고 줄여 보인다(BarcodeScanner.tsx LAYOUT_SCALE). 너무 길면 아래를 자른다 */
+.barcode-frame {
+  width: 100%;
+  max-width: 480px;
+  min-height: 200px;
+  max-height: 60vh;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--pc-radius-s);
+  background: var(--pc-pressed);
+}
 .scan-sheet__retry { margin: 12px var(--pc-gutter) 0; }
 .scan-sheet__retry .btn { width: 100%; }
 .scan-sheet__note { margin: 16px var(--pc-pad) 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--pc-text-muted); }
