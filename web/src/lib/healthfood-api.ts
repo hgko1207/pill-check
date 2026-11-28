@@ -150,6 +150,16 @@ export async function searchHealthFood(
   return { items: rows, total }
 }
 
+/**
+ * 품목제조신고번호로 영양제 한 건 (내 약 상세, plan.md 73). 번호 일부로는 0건이라(2026-11-28 확인) 정확 일치만 온다.
+ * 2026-11-11 이전에 등록한 영양제는 itemSeq가 허가일자(PRMS_DT)라 여기서 찾지 못하고 null이 된다
+ */
+export async function getHealthFoodByReportNo(reportNo: string): Promise<HealthFoodItem | null> {
+  if (!/^\d+$/.test(reportNo)) return null
+  const rows = await fetchService<HealthFoodItem>(SERVICE_HEALTHFOOD, 1, 5, `PRDLST_REPORT_NO=${reportNo}`)
+  return rows.find((row) => row.PRDLST_REPORT_NO === reportNo) ?? null
+}
+
 /** 식품안전나라 서비스 한 페이지. 결과 코드가 INFO-000이 아니면(INFO-200 = 데이터 없음 등) 빈 배열 */
 async function fetchService<T>(service: string, start: number, end: number, filter = ''): Promise<T[]> {
   return (await fetchServicePage<T>(service, start, end, filter)).rows

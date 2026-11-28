@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { ChevronRight, Plus } from 'lucide-react'
 import {
   listMedications,
   removeMedication,
@@ -7,17 +7,23 @@ import {
   type RegisteredMedication,
 } from '../lib/db'
 import { useDialog } from '../lib/dialog'
+import { friendlyError } from '../lib/errors'
+import { getDrugBySeq } from '../lib/nedrug-api'
+import { getHealthFoodByReportNo } from '../lib/healthfood-api'
 import { findConflictsAmong, type AmongResult } from '../lib/dur'
 import { MedFlag, MedsDurNotice } from './MedsDurNotice'
+import type { DetailActions, DetailTarget } from './DetailModal'
 
 interface Props {
   refreshSignal?: number
   onChange?: () => void
   /** "확인" 탭으로 이동해 약을 검색 */
   onAdd?: () => void
+  /** 약 상세 열기·바꾸기·닫기 (App의 상세 상태) */
+  setDetail?: Dispatch<SetStateAction<DetailTarget>>
 }
 
-export function RegisteredList({ refreshSignal, onChange, onAdd }: Props) {
+export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail }: Props) {
   const [meds, setMeds] = useState<RegisteredMedication[]>([])
   const [loading, setLoading] = useState(true)
   // 내 약끼리 병용금기 (plan.md 61). 대조 전이거나 대조 자체가 실패하면 undefined — 아무것도 띄우지 않는다
@@ -53,26 +59,53 @@ export function RegisteredList({ refreshSignal, onChange, onAdd }: Props) {
     }
   }, [refreshSignal, checkAmong])
 
-  async function handleRemove(id: number, name: string, kind: 'drug' | 'healthfood') {
+  /**
+   * 줄을 누르면 상세를 바로 열고(저장된 내용 + 불러오는 중), 식약처에서 한 건을 다시 받아 바꾼다 (plan.md 73).
+   * 받는 사이 상세를 닫았거나 다른 약을 열었으면 바꾸지 않는다
+   */
+  async function openDetail(med: RegisteredMedication) {
+    if (!setDetail || med.id == null) return
+    const id = med.id
+    const actions: DetailActions = {
+      onRemove: () => void handleRemove(id, med.itemName, med.kind, () => setDetail(null)),
+    }
+    const isSame = (t: DetailTarget) => t?.kind === 'saved' && t.med.id === id
+    setDetail({ kind: 'saved', med, loading: true, actions })
+    try {
+      const target: DetailTarget =
+        med.kind === 'drug'
+          ? await getDrugBySeq(med.itemSeq).then((raw) => (raw ? { kind: 'drug', raw, actions } : null))
+          : await getHealthFoodByReportNo(med.itemSeq).then((raw) => (raw ? { kind: 'healthfood', raw, actions } : null))
+      setDetail((prev) => (isSame(prev) ? (target ?? { kind: 'saved', med, loading: false, actions }) : prev))
+    } catch (e) {
+      const onRetry = () => void openDetail(med)
+      setDetail((prev) =>
+        isSame(prev) ? { kind: 'saved', med, loading: false, error: friendlyError(e), onRetry, actions } : prev,
+      )
+    }
+  }
+
+  async function handleRemove(id: number, name: string, kind: 'drug' | 'healthfood', onRemoved?: () => void) {
     const ok = await confirm({
-      title: kind === 'drug' ? '이 약을 지울까요?' : '이 영양제를 지울까요?',
+      title: kind === 'drug' ? '이 약을 내 약에서 뺄까요?' : '이 영양제를 내 약에서 뺄까요?',
       message: (
         <>
           <b>{name}</b>
           <br />
-          내 약 목록에서 빠져요. 더 이상 드시지 않을 때만 지워&nbsp;주세요.
+          내 약 목록에서 빠져요. 더 이상 드시지 않을 때만 빼&nbsp;주세요.
         </>
       ),
-      confirmLabel: '지우기',
+      confirmLabel: '빼기',
       cancelLabel: '취소',
       variant: 'danger',
     })
     if (!ok) return
+    onRemoved?.()
     await removeMedication(id)
     const list = await listMedications()
     setMeds(list)
     checkAmong(list)
-    toast(`${name} 지웠어요.`, 'success')
+    toast(`${name} 내 약에서 뺐어요.`, 'success')
     onChange?.()
   }
 
@@ -120,24 +153,17 @@ export function RegisteredList({ refreshSignal, onChange, onAdd }: Props) {
       <ul className="group">
         {meds.map((m) => (
           <li key={m.id}>
-            <div className="row">
-              <div className="row__body">
-                <div className="row__title">
+            <button type="button" className="row" onClick={() => void openDetail(m)}>
+              <span className="row__body">
+                <span className="row__title">
                   {m.itemName}
                   <MedFlag result={dur} kind={m.kind} itemSeq={m.itemSeq} />
-                </div>
-                <div className="row__sub">{m.kind === 'healthfood' ? '영양제' : '의약품'}</div>
-                {m.manufacturer && <div className="row__sub">{m.manufacturer}</div>}
-              </div>
-              <button
-                type="button"
-                className="text-btn text-btn--danger"
-                onClick={() => m.id != null && handleRemove(m.id, m.itemName, m.kind)}
-                aria-label={`${m.itemName} 지우기`}
-              >
-                지우기
-              </button>
-            </div>
+                </span>
+                <span className="row__sub">{m.kind === 'healthfood' ? '영양제' : '의약품'}</span>
+                {m.manufacturer && <span className="row__sub">{m.manufacturer}</span>}
+              </span>
+              <ChevronRight className="row__chev" aria-hidden="true" />
+            </button>
           </li>
         ))}
       </ul>

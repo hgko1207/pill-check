@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronLeft, CircleAlert, Clock, ExternalLink, HeartPulse, TriangleAlert } from 'lucide-react'
 import type { NedrugItem } from '../lib/types'
+import type { RegisteredMedication } from '../lib/db'
 import { IngredientCheck } from './IngredientCheck'
 import {
   doseLines,
@@ -25,16 +26,33 @@ import {
 } from '../lib/xmlDoc'
 import { useBackClose } from '../lib/back-close'
 
-/** 검색 결과에서 연 상세의 아래 버튼. 누르면 상세를 닫고 검색 화면의 같은 동작을 한다 */
+/** 상세의 버튼. 검색 결과에서 열면 아래 고정 버튼(약 궁합 보기·등록), 내 약에서 열면 맨 아래 빼기 버튼 */
 export interface DetailActions {
-  onCheck: () => void
+  /** 누르면 상세를 닫고 검색 화면의 같은 동작을 한다 */
+  onCheck?: () => void
   /** 이미 등록한 제품이면 없음 */
   onRegister?: () => void
+  /** 내 약에서 빼기. 확인 창과 상세 닫기는 부르는 쪽이 한다 */
+  onRemove?: () => void
+}
+
+/**
+ * 내 약에서 연 상세를 식약처에서 다시 불러오는 동안, 또는 불러오지 못했을 때 저장된 내용만 보여 준다 (plan.md 73).
+ * error가 있으면 다시 시도할 수 있고, 없으면(자료에서 못 찾음) 다시 시도 버튼을 숨긴다
+ */
+export interface SavedMedTarget {
+  kind: 'saved'
+  med: RegisteredMedication
+  loading: boolean
+  error?: string
+  onRetry?: () => void
+  actions?: DetailActions
 }
 
 export type DetailTarget =
   | { kind: 'drug'; raw: NedrugItem; actions?: DetailActions }
   | { kind: 'healthfood'; raw: HealthFoodItem; actions?: DetailActions }
+  | SavedMedTarget
   | null
 
 interface Props {
@@ -60,20 +78,32 @@ export function DetailModal({ target, onClose }: Props) {
 
   if (!target) return null
   const actions = target.actions
+  // 아래 고정 버튼은 검색 결과에서 열었을 때만 (빼기 버튼은 실수로 누르지 않게 본문 맨 아래에 둔다)
+  const hasBar = !!(actions?.onCheck || actions?.onRegister)
+  const isDrug = target.kind === 'saved' ? target.med.kind === 'drug' : target.kind === 'drug'
 
   return (
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-      <div className={actions ? 'sheet__body sheet__body--with-actions' : 'sheet__body'}>
+      <div className={hasBar ? 'sheet__body sheet__body--with-actions' : 'sheet__body'}>
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
             <ChevronLeft aria-hidden="true" />
           </button>
-          <p className="topbar__title">{target.kind === 'drug' ? '의약품' : '영양제'}</p>
+          <p className="topbar__title">{isDrug ? '의약품' : '영양제'}</p>
         </div>
         {target.kind === 'drug' ? (
           <DrugDetail item={target.raw} />
-        ) : (
+        ) : target.kind === 'healthfood' ? (
           <HealthFoodDetail item={target.raw} />
+        ) : (
+          <SavedMedDetail target={target} />
+        )}
+        {actions?.onRemove && (
+          <div className="block-actions">
+            <button type="button" className="btn btn--danger-outline" onClick={actions.onRemove}>
+              이제 안 먹어요 (내 약에서 빼기)
+            </button>
+          </div>
         )}
         <p className="fineprint">
           식품의약품안전처 공개 자료로 만든 참고용 정보예요. 진료가 아니며 약사나 의사 상담을
@@ -81,7 +111,7 @@ export function DetailModal({ target, onClose }: Props) {
         </p>
       </div>
 
-      {actions && (
+      {hasBar && actions && (
         <div className="action-bar">
           <div className="action-bar__inner">
             {actions.onRegister && (
@@ -96,20 +126,68 @@ export function DetailModal({ target, onClose }: Props) {
                 내 약에 등록
               </button>
             )}
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => {
-                onClose()
-                actions.onCheck()
-              }}
-            >
-              약 궁합 보기
-            </button>
+            {actions.onCheck && (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  onClose()
+                  actions.onCheck?.()
+                }}
+              >
+                약 궁합 보기
+              </button>
+            )}
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+/* ──────────────── 내 약: 불러오는 중·저장된 내용 ──────────────── */
+
+function SavedMedDetail({ target }: { target: SavedMedTarget }) {
+  const { med, loading, error, onRetry } = target
+  return (
+    <article>
+      <header className="detail-head">
+        <h1 id="detail-title" className="detail-head__title">
+          {med.itemName}
+        </h1>
+        {med.manufacturer && <p className="detail-head__sub">제조사 {med.manufacturer}</p>}
+      </header>
+
+      {loading ? (
+        <p className="loading-line" role="status">
+          <span className="spinner" aria-hidden="true" /> 식약처에서 자세한 정보를 불러오고 있어요
+        </p>
+      ) : (
+        <>
+          <div className="notice notice--warn" role="alert">
+            <TriangleAlert aria-hidden="true" />
+            <span>
+              {error
+                ? `${error} 지금은 등록할 때 저장한 내용만 보여 드려요.`
+                : '식약처 자료에서 이 제품을 다시 찾지 못했어요. 등록할 때 저장한 내용만 보여 드려요.'}
+            </span>
+          </div>
+          {error && onRetry && (
+            <div className="block-actions">
+              <button type="button" className="btn btn--secondary" onClick={onRetry}>
+                다시 불러오기
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {med.mainIngredient && (
+        <DetailSection heading={med.kind === 'drug' ? '주성분' : '원료'}>
+          <p className="detail-text">{med.kind === 'drug' ? cleanIngrCode(med.mainIngredient) : med.mainIngredient}</p>
+        </DetailSection>
+      )}
+    </article>
   )
 }
 

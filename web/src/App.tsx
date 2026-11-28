@@ -168,6 +168,7 @@ function AppContent() {
               refreshSignal={refreshSignal}
               onChange={() => setRefreshSignal((n) => n + 1)}
               onAdd={() => setView('check')}
+              setDetail={setDetailTarget}
             />
           </>
         )}
