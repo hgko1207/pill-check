@@ -19,7 +19,7 @@ import { useDialog } from '../lib/dialog'
 import type { NedrugItem, InteractionResult, UnifiedSearchResult } from '../lib/types'
 import type { HealthFoodItem } from '../lib/healthfood-api'
 import type { RegisteredMedication } from '../lib/db'
-import { ScanSheet } from './ScanSheet'
+import { ScanSheet, type ScanOutcome } from './ScanSheet'
 import { TvIngredientSheet } from './TvIngredientSheet'
 import { ResultSheet } from './ResultSheet'
 import { IngredientCard } from './IngredientCard'
@@ -225,38 +225,37 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     [query],
   )
 
-  // 상자 바코드는 의약품만 찾을 수 있다. 영양제 바코드는 식품안전나라 바코드 서비스 활용신청 승인 뒤에 연결한다
-  const handleScan = useCallback(async (text: string) => {
-    setScannerOpen(false)
-    // 받는 중인 이름 검색의 늦은 응답이 바코드 결과를 덮지 않게 한다
-    searchSeq.current++
-    setHfPending(false)
-    setError(null)
-    setWarn(null)
-    setInfo(null)
+  // 상자 바코드는 의약품만 찾을 수 있다. 영양제 바코드는 식품안전나라 바코드 서비스 활용신청 승인 뒤에 연결한다.
+  // 못 찾았거나 실패하면 바코드 화면이 그 자리에서 안내하고, 찾았을 때만 화면을 닫고 결과를 보여 준다
+  const handleScan = useCallback(async (text: string): Promise<ScanOutcome> => {
     const code = text.trim()
-    const notFound = '이 바코드로는 제품을 못 찾았어요. 영양제는 아직 바코드로 찾을 수 없으니, 제품 이름으로 찾아 주세요.'
-    if (!/^\d{8,14}$/.test(code)) {
-      setInfo(notFound)
-      return
-    }
-    setLoading(true)
+    if (!/^\d{8,14}$/.test(code)) return { kind: 'invalid' }
     try {
       const drugs = (await searchDrugByBarcode(code)).map(adaptDrug).filter((d): d is DrugWithRaw => d !== null)
-      if (drugs.length === 0) {
-        setInfo(notFound)
-      } else {
-        setQuery(drugs[0].name)
-        setSearchedTerm(drugs[0].name)
-        setResults(drugs)
-        setTruncated(false)
-      }
-    } catch (e) {
-      setError(friendlyError(e))
-    } finally {
+      if (drugs.length === 0) return { kind: 'not-found' }
+      // 받는 중인 이름 검색의 늦은 응답이 바코드 결과를 덮지 않게 한다
+      searchSeq.current++
+      setScannerOpen(false)
+      setHfPending(false)
       setLoading(false)
+      setError(null)
+      setWarn(null)
+      setInfo(null)
+      setQuery(drugs[0].name)
+      setSearchedTerm(drugs[0].name)
+      setResults(drugs)
+      setTruncated(false)
+      return { kind: 'found' }
+    } catch (e) {
+      return { kind: 'error', message: friendlyError(e) }
     }
   }, [])
+
+  function searchByNameFromScan() {
+    setScannerOpen(false)
+    // 덮는 화면이 닫히고 뒤로 가기 기록이 정리된 다음 검색칸에 초점을 준다
+    window.setTimeout(() => inputRef.current?.focus(), 0)
+  }
 
   function searchIngredient(label: string) {
     setTvOpen(false)
@@ -589,7 +588,9 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         </>
       )}
 
-      {scannerOpen && <ScanSheet onClose={() => setScannerOpen(false)} onScan={(text) => void handleScan(text)} />}
+      {scannerOpen && (
+        <ScanSheet onClose={() => setScannerOpen(false)} onScan={handleScan} onSearchByName={searchByNameFromScan} />
+      )}
       {tvOpen && <TvIngredientSheet onClose={() => setTvOpen(false)} onPick={searchIngredient} />}
 
       {interactionContext && (

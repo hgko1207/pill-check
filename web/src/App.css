@@ -672,9 +672,15 @@ html[data-theme='dark'] .quick__icon { color: var(--pc-primary-deep); }
   border-radius: var(--pc-radius-s);
   background: var(--pc-pressed);
 }
-.scan-sheet__retry { margin: 12px var(--pc-gutter) 0; }
-.scan-sheet__retry .btn { width: 100%; }
-.scan-sheet__note { margin: 16px var(--pc-pad) 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--pc-text-muted); }
+.scan-sheet__actions { margin: 16px var(--pc-gutter) 0; display: flex; flex-direction: column; gap: 12px; }
+/* 다시 찍기·숫자 넣기: 나란히, 글자가 커져 좁으면 위아래로 */
+.scan-sheet__pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.scan-sheet__pair .btn { flex: 1 1 140px; }
+.scan-sheet__code { margin: 0; padding: 0 calc(var(--pc-pad) - var(--pc-gutter)); font-size: var(--fs-sub); color: var(--pc-text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scan-sheet__error { margin: 0; padding: 0 calc(var(--pc-pad) - var(--pc-gutter)); font-size: var(--fs-body); line-height: 1.5; color: var(--pc-danger-ink); }
+.scan-sheet__looking { margin: 24px var(--pc-pad) 0; font-size: var(--fs-body); color: var(--pc-text-muted); }
+.detail-head__title:focus { outline: none; }
+.detail-head__title:focus-visible { outline: 2px solid var(--pc-primary); outline-offset: 4px; }
 .tv-sheet__chips { margin-top: 16px; padding: 16px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
