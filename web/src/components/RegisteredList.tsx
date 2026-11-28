@@ -12,7 +12,7 @@ import { getDrugBySeq } from '../lib/nedrug-api'
 import { getHealthFoodByReportNo } from '../lib/healthfood-api'
 import { findConflictsAmong, type AmongResult } from '../lib/dur'
 import { MedFlag, MedsDurNotice } from './MedsDurNotice'
-import type { DetailActions, DetailTarget } from './DetailModal'
+import type { DetailActions, DetailCaution, DetailTarget } from './DetailModal'
 
 interface Props {
   refreshSignal?: number
@@ -69,20 +69,33 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail }: Pr
     const actions: DetailActions = {
       onRemove: () => void handleRemove(id, med.itemName, med.kind, () => setDetail(null)),
     }
+    const cautions = cautionsFor(med)
     const isSame = (t: DetailTarget) => t?.kind === 'saved' && t.med.id === id
-    setDetail({ kind: 'saved', med, loading: true, actions })
+    setDetail({ kind: 'saved', med, loading: true, actions, cautions })
     try {
       const target: DetailTarget =
         med.kind === 'drug'
-          ? await getDrugBySeq(med.itemSeq).then((raw) => (raw ? { kind: 'drug', raw, actions } : null))
-          : await getHealthFoodByReportNo(med.itemSeq).then((raw) => (raw ? { kind: 'healthfood', raw, actions } : null))
-      setDetail((prev) => (isSame(prev) ? (target ?? { kind: 'saved', med, loading: false, actions }) : prev))
+          ? await getDrugBySeq(med.itemSeq).then((raw) => (raw ? { kind: 'drug', raw, actions, cautions } : null))
+          : await getHealthFoodByReportNo(med.itemSeq).then((raw) =>
+              raw ? { kind: 'healthfood', raw, actions, cautions } : null,
+            )
+      setDetail((prev) => (isSame(prev) ? (target ?? { kind: 'saved', med, loading: false, actions, cautions }) : prev))
     } catch (e) {
       const onRetry = () => void openDetail(med)
       setDetail((prev) =>
-        isSame(prev) ? { kind: 'saved', med, loading: false, error: friendlyError(e), onRetry, actions } : prev,
+        isSame(prev)
+          ? { kind: 'saved', med, loading: false, error: friendlyError(e), onRetry, actions, cautions }
+          : prev,
       )
     }
+  }
+
+  /** 이 약과 부딪치는 다른 내 약 (내 약끼리 대조 결과에서). 대조 전이면 빈 목록 */
+  function cautionsFor(med: RegisteredMedication): DetailCaution[] {
+    const key = `${med.kind}:${med.itemSeq}`
+    return (dur?.conflicts ?? [])
+      .filter((c) => c.aKey === key || c.bKey === key)
+      .map((c) => ({ severity: c.severity, otherName: c.aKey === key ? c.bName : c.aName, group: c.group }))
   }
 
   async function handleRemove(id: number, name: string, kind: 'drug' | 'healthfood', onRemoved?: () => void) {

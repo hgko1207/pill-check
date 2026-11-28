@@ -807,12 +807,6 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.glance__note {
-  margin: 16px 0 0;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--pc-text-subtle);
-}
 
 /* 상세: "…하지 말 것" 빨간 상자 */
 .dont-box {
@@ -841,8 +835,11 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
   line-height: 1.6;
 }
 .dont-box__list li + li { margin-top: 6px; }
-.dont-box__more { margin-top: 4px; }
-.dont-box__more .disclosure__summary::after { border-color: currentColor; }
+.dont-box__rest { margin: 10px 0 0; font-size: var(--fs-sub); line-height: 1.5; }
+/* 한눈에 보기: 질문마다 카드 하나, 사이 12px */
+.glance-list > .group + .dont-box,
+.glance-list > .dont-box + .group,
+.glance-list > .group + .group { margin-top: 12px; }
 
 /* 상세: 제목 줄을 누르면 펼쳐지는 원문 */
 .folds {
@@ -972,6 +969,35 @@ html[data-theme='dark'] .verdict__icon { color: var(--pc-bg); }
   letter-spacing: -0.02em;
 }
 .detail-head__sub { margin: 6px 0 0; font-size: var(--fs-sub); color: var(--pc-text-muted); }
+/* 약 이름 세 줄: 이름(큰 제목) / 용량 / 성분·구분(위 __sub) */
+.detail-head__dose { display: block; margin-top: 2px; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0; }
+
+/* 내 약에서 연 상세 맨 위 주의 카드 (NHS 케어 카드 방식) */
+.care-card {
+  margin: 12px var(--pc-gutter) 0;
+  padding: 16px 18px;
+  border-radius: var(--pc-radius-l);
+  border-left: 6px solid;
+}
+.care-card--danger { background: var(--pc-danger-bg); color: var(--pc-danger-ink); border-left-color: var(--pc-danger); }
+.care-card--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); border-left-color: var(--pc-warn); }
+.care-card__title {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.45;
+}
+.care-card__title svg { flex: none; width: 24px; height: 24px; margin-top: 1px; }
+.care-card--danger .care-card__title svg { color: var(--pc-danger); }
+.care-card--warn .care-card__title svg { color: var(--pc-warn); }
+.care-card__list { margin: 8px 0 0; padding-left: 1.1em; font-size: var(--fs-body); line-height: 1.5; }
+.care-card__list li { overflow-wrap: anywhere; }
+.care-card__next { margin: 8px 0 0; font-size: var(--fs-body); line-height: 1.5; }
+
+.full-link { margin-top: 16px; }
 .detail-head__alert { margin: 8px 0 0; }
 
 .detail-box { padding: 16px 18px; }
