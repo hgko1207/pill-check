@@ -3,7 +3,6 @@ import {
   ChevronRight,
   CircleAlert,
   Info,
-  Pill,
   ScanBarcode,
   Search,
   Sparkles,
@@ -13,7 +12,7 @@ import {
 import { searchDrug, searchDrugByBarcode } from '../lib/nedrug-api'
 import { searchHealthFood, groupSameName } from '../lib/healthfood-api'
 import { addMedication, listMedications } from '../lib/db'
-import { checkInteraction, findConflictsAmong } from '../lib/dur'
+import { checkInteraction, findConflictsAmong, type AmongResult } from '../lib/dur'
 import { friendlyError } from '../lib/errors'
 import { useDialog } from '../lib/dialog'
 import type { NedrugItem, InteractionResult, UnifiedSearchResult } from '../lib/types'
@@ -40,6 +39,8 @@ interface Props {
   active?: boolean
   /** 지금 탭을 다시 누르면 바뀌는 값: 결과 화면을 닫고 처음으로 */
   rootSignal?: number
+  /** 내 약 탭이 계산한 내 약끼리 대조 결과 (없으면 아직 모름 → 요약은 개수만) */
+  among?: AmongResult
 }
 
 interface DrugWithRaw extends UnifiedSearchResult {
@@ -111,7 +112,7 @@ function useDelayed<T>(value: T | null, ms: number): T | null {
   return shown
 }
 
-export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail, onShowMeds, rootSignal, active = true }: Props) {
+export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail, onShowMeds, rootSignal, active = true, among }: Props) {
   const [query, setQuery] = useState('')
   /** 마지막으로 검색한 말 (입력 중인 query와 구분) */
   const [searchedTerm, setSearchedTerm] = useState('')
@@ -418,19 +419,6 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
   return (
     <>
-      {/* 홈 첫 줄: 등록해 둔 내 약 요약. 누르면 내 약 탭 */}
-      {showHome && registered.length > 0 && (
-        <button type="button" className="hello-card" onClick={() => onShowMeds?.()}>
-          <span className="hello-card__icon" aria-hidden="true">
-            <Pill />
-          </span>
-          <span className="hello-card__body">
-            <span className="hello-card__title">내 약 {registered.length}개를 등록해 두셨어요</span>
-            <span className="hello-card__sub">새 제품을 찾아 약 궁합을 보세요.</span>
-          </span>
-          <ChevronRight className="row__chev" aria-hidden="true" />
-        </button>
-      )}
       <form
         className="search-form"
         role="search"
@@ -439,17 +427,21 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
           void handleSearch()
         }}
       >
+        {/* 시안 E: 라벨을 칸 밖에 보이게 (안내 글자가 칸 안에만 있으면 쓰기 시작하면 사라진다) */}
+        <label className="field-label" htmlFor="search-input">
+          약 이름으로 찾기
+        </label>
         <label className="field">
           <Search aria-hidden="true" />
-          <span className="sr-only">약이나 영양제 이름</span>
           <input
+            id="search-input"
             ref={inputRef}
             className="field__input"
             type="search"
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="약이나 영양제 이름"
+            placeholder="예: 타이레놀, 오메가3"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
@@ -494,65 +486,27 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
       {showHome && (
         <>
-          <div className="quick">
+          <div className="block-actions">
             <button
               type="button"
-              className="quick__tile"
+              className="btn btn--secondary btn--outline"
               aria-haspopup="dialog"
               onClick={() => setScannerOpen(true)}
             >
-              <span className="quick__icon" aria-hidden="true">
-                <ScanBarcode />
-              </span>
-              <span className="quick__label">바코드로 찾기</span>
-            </button>
-            <button
-              type="button"
-              className="quick__tile"
-              aria-haspopup="dialog"
-              onClick={() => setTvOpen(true)}
-            >
-              <span className="quick__icon" aria-hidden="true">
-                <Sparkles />
-              </span>
-              <span className="quick__label">TV에서 들은 성분&nbsp;찾기</span>
+              <ScanBarcode aria-hidden="true" />
+              상자 바코드 찍기
             </button>
           </div>
 
-          <h2 className="group-label">내 약 {registered.length > 0 ? `${registered.length}개` : ''}</h2>
-          <ul className="group">
-            {registered.length === 0 ? (
-              <li>
-                <div className="row">
-                  <div className="row__body">
-                    <div className="row__title">아직 등록한 약이 없어요</div>
-                    <div className="row__sub row__sub--guide">드시는 약을 검색해서 "내 약에 등록"을 누르면 돼요.</div>
-                  </div>
-                </div>
-              </li>
-            ) : (
-              <>
-                {registered.slice(0, 2).map((m) => (
-                  <li key={m.id ?? m.itemSeq}>
-                    <div className="row">
-                      <div className="row__body">
-                        <div className="row__title">{m.itemName}</div>
-                        <div className="row__sub">{m.kind === 'drug' ? '의약품' : '영양제'}</div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-                <li>
-                  <button type="button" className="row" onClick={onShowMeds}>
-                    <span className="row__body row__title row__title--link">
-                      {registered.length > 2 ? `전체 보기 (${registered.length}개)` : '내 약 관리'}
-                    </span>
-                    <ChevronRight className="row__chev" aria-hidden="true" />
-                  </button>
-                </li>
-              </>
-            )}
-          </ul>
+          <HomeMedsCard registered={registered} among={among} onShowMeds={onShowMeds} />
+
+          <div className="group home-tv">
+            <button type="button" className="row" aria-haspopup="dialog" onClick={() => setTvOpen(true)}>
+              <Sparkles className="home-tv__icon" aria-hidden="true" />
+              <span className="row__body row__title">TV에서 들은 성분 확인</span>
+              <ChevronRight className="row__chev" aria-hidden="true" />
+            </button>
+          </div>
           <Disclaimer />
         </>
       )}
@@ -629,5 +583,67 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         />
       )}
     </>
+  )
+}
+
+/** 짝 이름: 성분 괄호를 빼고 이름과 용량 */
+function homePairName(full: string): string {
+  const p = splitMedName(full)
+  return p.dose ? `${p.name} ${p.dose}` : p.name
+}
+
+/**
+ * 홈 내 약 요약 (시안 E ①): 누르면 내 약 탭. 내 약 탭이 이미 계산한 대조 결과가 있을 때만 짝을 보인다 —
+ * 홈에서 따로 식약처에 묻지 않는다(첫 화면 요청을 늘리지 않으려고, plan.md 78 멈춤 조건).
+ * 짝이 없거나 아직 모르면 개수와 이름만. "괜찮다"고 단정하지 않는다
+ */
+function HomeMedsCard({
+  registered,
+  among,
+  onShowMeds,
+}: {
+  registered: RegisteredMedication[]
+  among?: AmongResult
+  onShowMeds?: () => void
+}) {
+  if (registered.length === 0) {
+    return (
+      <div className="group home-empty">
+        <p className="home-empty__title">아직 등록한 약이 없어요</p>
+        <p className="home-empty__sub">드시는 약을 위에서 찾아 "내 약에 등록"을 누르면 돼요.</p>
+      </div>
+    )
+  }
+  const danger = among?.conflicts.filter((c) => c.severity === 'danger') ?? []
+  const warn = among?.conflicts.filter((c) => c.severity === 'warn') ?? []
+  const shown = danger[0] ?? warn[0]
+  const tone = danger.length > 0 ? 'danger' : warn.length > 0 ? 'warn' : 'plain'
+  const pairCount = danger.length > 0 ? danger.length : warn.length
+  const names = registered.slice(0, 2).map((m) => (m.kind === 'drug' ? splitMedName(m.itemName).name : m.itemName))
+  return (
+    <button type="button" className={`care-card care-card--${tone} home-meds`} onClick={() => onShowMeds?.()}>
+      <span className="home-meds__title">
+        {tone === 'danger'
+          ? `내 약 ${registered.length}개 중 같이 드시면 안 되는 짝 ${pairCount}개`
+          : tone === 'warn'
+            ? `내 약 ${registered.length}개 중 같은 종류 겹침 ${pairCount}개`
+            : `내 약 ${registered.length}개`}
+      </span>
+      {shown ? (
+        <span className="home-meds__pair">
+          {homePairName(shown.aName)} + {homePairName(shown.bName)}
+          {pairCount > 1 && ` 외 ${pairCount - 1}개`}
+        </span>
+      ) : (
+        <span className="home-meds__names">
+          {names.join(', ')}
+          {registered.length > 2 && ` 외 ${registered.length - 2}개`}
+        </span>
+      )}
+      <span className="home-meds__link">
+        내 약에서 보기
+        <ChevronRight aria-hidden="true" />
+      </span>
+    </button>
   )
 }

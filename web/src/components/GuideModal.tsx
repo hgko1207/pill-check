@@ -58,7 +58,7 @@ export function GuideModal({ open, onClose }: Props) {
         <div className="group detail-box">
           <ol className="steps">
             <li>
-              제품 이름을 검색하거나 <b>바코드로 찾기</b>를 눌러요.
+              제품 이름을 검색하거나 <b>상자 바코드 찍기</b>를 눌러요.
               <span className="steps__eg">예: 비타민D, 칼슘제</span>
             </li>
             <li>

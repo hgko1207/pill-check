@@ -20,6 +20,7 @@ import { FamilyPage } from './components/FamilyPage'
 import { joinWithConsent } from './components/FamilySettings'
 import { JoinElsewhereDialog } from './components/JoinElsewhereDialog'
 import { friendlyError } from './lib/errors'
+import type { AmongResult } from './lib/dur'
 import { isStandaloneApp } from './lib/display-mode'
 
 export default function App() {
@@ -33,6 +34,8 @@ export default function App() {
 function AppContent() {
   const [view, setView] = useState<ViewKey>('check')
   const [refreshSignal, setRefreshSignal] = useState(0)
+  // 내 약 탭이 계산한 내 약끼리 대조 결과. 그때의 갱신 신호와 같을 때만 홈 요약에 쓴다 (plan.md 78)
+  const [among, setAmong] = useState<{ signal: number; result: AmongResult }>()
   const [detailTarget, setDetailTarget] = useState<DetailTarget>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [rootSignal, setRootSignal] = useState(0)
@@ -143,16 +146,14 @@ function AppContent() {
         {/* 확인 탭은 다른 탭에 가도 지우지 않고 숨긴다: 돌아오면 검색어와 결과가 그대로다 (plan.md 63) */}
         <div hidden={view !== 'check'}>
           <header className="screen-head">
-            <h1 className="screen-head__title">안녕하세요, 오늘도 건강하세요</h1>
-            <p className="screen-head__desc">
-              새로 산 약이나 영양제를 드시는 약이랑 같이 먹어도 되는지 알려&nbsp;드려요.
-            </p>
+            <h1 className="screen-head__title">새로 산 약, 같이 먹어도 될까요?</h1>
           </header>
           <SearchScreen
             refreshSignal={refreshSignal}
             onMedicationsChanged={() => setRefreshSignal((n) => n + 1)}
             onOpenDetail={setDetailTarget}
             onShowMeds={() => setView('meds')}
+            among={among?.signal === refreshSignal ? among.result : undefined}
             rootSignal={rootSignal}
             active={view === 'check'}
           />
@@ -169,6 +170,7 @@ function AppContent() {
               onChange={() => setRefreshSignal((n) => n + 1)}
               onAdd={() => setView('check')}
               setDetail={setDetailTarget}
+              onAmongResult={(signal, result) => setAmong({ signal, result })}
             />
           </>
         )}

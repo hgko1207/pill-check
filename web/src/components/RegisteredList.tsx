@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ChevronRight, Plus } from 'lucide-react'
 import {
   listMedications,
@@ -22,26 +22,40 @@ interface Props {
   onAdd?: () => void
   /** 약 상세 열기·바꾸기·닫기 (App의 상세 상태) */
   setDetail?: Dispatch<SetStateAction<DetailTarget>>
+  /** 내 약끼리 대조 결과를 홈 요약에 나눠 준다. 어느 갱신 신호의 결과인지 같이 (plan.md 78) */
+  onAmongResult?: (signal: number, result: AmongResult) => void
 }
 
-export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail }: Props) {
+export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult }: Props) {
   const [meds, setMeds] = useState<RegisteredMedication[]>([])
   const [loading, setLoading] = useState(true)
   // 내 약끼리 병용금기 (plan.md 61). 대조 전이거나 대조 자체가 실패하면 undefined — 아무것도 띄우지 않는다
   const [dur, setDur] = useState<AmongResult | undefined>()
   const { confirm, toast } = useDialog()
 
-  const checkAmong = useCallback((list: RegisteredMedication[], isCurrent: () => boolean = () => true) => {
+  const checkAmong = useCallback(
+    (list: RegisteredMedication[], isCurrent: () => boolean = () => true, report?: (r: AmongResult) => void) => {
     setDur(undefined)
-    if (list.length < 2) return
+    if (list.length < 2) {
+      report?.({ conflicts: [], unchecked: 0 })
+      return
+    }
     findConflictsAmong(list)
       .then((r) => {
-        if (isCurrent()) setDur(r)
+        if (!isCurrent()) return
+        setDur(r)
+        report?.(r)
       })
       .catch(() => {
         /* 초록으로 단정하지 않으므로 빈칸이 안전하다 */
       })
-  }, [])
+    },
+    [],
+  )
+  const onAmongResultRef = useRef(onAmongResult)
+  useEffect(() => {
+    onAmongResultRef.current = onAmongResult
+  }, [onAmongResult])
 
   useEffect(() => {
     let cancelled = false
@@ -50,7 +64,8 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail }: Pr
       .then((list) => {
         if (cancelled) return
         setMeds(list)
-        checkAmong(list, () => !cancelled)
+        const signal = refreshSignal ?? 0
+        checkAmong(list, () => !cancelled, (r) => onAmongResultRef.current?.(signal, r))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
