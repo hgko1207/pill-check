@@ -11,7 +11,8 @@ import { friendlyError } from '../lib/errors'
 import { getDrugBySeq } from '../lib/nedrug-api'
 import { getHealthFoodByReportNo } from '../lib/healthfood-api'
 import { findConflictsAmong, type AmongResult } from '../lib/dur'
-import { MedFlag, MedsDurNotice } from './MedsDurNotice'
+import { MedBadge, MedsDurNotice } from './MedsDurNotice'
+import { splitMedName } from '../lib/med-name'
 import type { DetailActions, DetailCaution, DetailTarget } from './DetailModal'
 
 interface Props {
@@ -166,15 +167,10 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail }: Pr
       <ul className="group">
         {meds.map((m) => (
           <li key={m.id}>
-            <button type="button" className="row" onClick={() => void openDetail(m)}>
-              <span className="row__body">
-                <span className="row__title">
-                  {m.itemName}
-                  <MedFlag result={dur} kind={m.kind} itemSeq={m.itemSeq} />
-                </span>
-                <span className="row__sub">{m.kind === 'healthfood' ? '영양제' : '의약품'}</span>
-                {m.manufacturer && <span className="row__sub">{m.manufacturer}</span>}
-              </span>
+            <button type="button" className="row med-row" onClick={() => void openDetail(m)}>
+              <MedRowBody med={m}>
+                <MedBadge result={dur} kind={m.kind} itemSeq={m.itemSeq} />
+              </MedRowBody>
               <ChevronRight className="row__chev" aria-hidden="true" />
             </button>
           </li>
@@ -192,5 +188,30 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail }: Pr
         </p>
       )}
     </>
+  )
+}
+
+/**
+ * 내 약 한 줄 (시안 E): 의약품은 이름(크게) / 용량 / 성분, 영양제는 이름 / "영양제". 제조사는 상세에서.
+ * 허가 이름 글자는 그대로 두고 자리만 나눈다 (`splitMedName`)
+ */
+function MedRowBody({ med, children }: { med: RegisteredMedication; children?: React.ReactNode }) {
+  if (med.kind === 'healthfood') {
+    return (
+      <span className="row__body">
+        <span className="med-row__name">{med.itemName}</span>
+        <span className="row__sub">영양제</span>
+        {children}
+      </span>
+    )
+  }
+  const p = splitMedName(med.itemName)
+  return (
+    <span className="row__body">
+      <span className="med-row__name">{p.name}</span>
+      {p.dose && <span className="med-row__dose">{p.dose}</span>}
+      <span className="row__sub">{[p.ingredient, ...p.notes].filter(Boolean).join(' · ') || '의약품'}</span>
+      {children}
+    </span>
   )
 }

@@ -998,6 +998,29 @@ html[data-theme='dark'] .verdict__icon { color: var(--pc-bg); }
 .care-card__next { margin: 8px 0 0; font-size: var(--fs-body); line-height: 1.5; }
 
 .full-link { margin-top: 16px; }
+/* 내 약 탭 맨 위 케어 카드 */
+.care-card--page { margin-top: 16px; }
+.care-card__pairs { margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--fs-body); font-weight: 800; line-height: 1.45; }
+.care-card__pairs li { overflow-wrap: anywhere; }
+.care-card__pairs li + li { margin-top: 6px; }
+.care-card__group { display: block; font-size: var(--fs-sub); font-weight: 600; }
+
+/* 내 약 한 줄: 이름 크게 / 용량 / 성분 / 배지 */
+.med-row { align-items: center; }
+.med-row__name { display: block; font-size: var(--fs-title); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.med-row__dose { display: block; margin-top: 2px; font-size: var(--fs-body); line-height: 1.4; }
+/* 글자 배지: 높이를 고정하지 않아 글자가 커져도 잘리지 않는다 */
+.med-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  line-height: 1.4;
+}
+.med-badge--danger { background: var(--pc-danger-bg); color: var(--pc-danger-ink); }
+.med-badge--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); }
 .detail-head__alert { margin: 8px 0 0; }
 
 .detail-box { padding: 16px 18px; }
