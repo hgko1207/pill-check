@@ -96,8 +96,9 @@ export function DetailModal({ target, onClose }: Props) {
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
       <div className={hasBar ? 'sheet__body sheet__body--with-actions' : 'sheet__body'}>
         <div className="topbar">
-          <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
+          <button type="button" className="topbar__back" onClick={onClose}>
             <ChevronLeft aria-hidden="true" />
+            뒤로
           </button>
           <p className="topbar__title">{isDrug ? '의약품' : '영양제'}</p>
         </div>
@@ -397,8 +398,9 @@ function FullTextSheet({ onClose, children }: { onClose: () => void; children: R
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="full-text-title">
       <div className="sheet__body">
         <div className="topbar">
-          <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
+          <button type="button" className="topbar__back" onClick={onClose}>
             <ChevronLeft aria-hidden="true" />
+            뒤로
           </button>
         </div>
         <header className="detail-head">

@@ -193,8 +193,9 @@ export function GroupManageSheet({ open, group, onClose, onChanged, onGone }: Pr
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="group-manage-title">
       <div className="sheet__body">
         <div className="topbar">
-          <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
+          <button type="button" className="topbar__back" onClick={onClose}>
             <ChevronLeft aria-hidden="true" />
+            뒤로
           </button>
         </div>
         <header className="detail-head">

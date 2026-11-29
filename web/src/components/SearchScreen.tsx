@@ -20,6 +20,7 @@ import type { NedrugItem, InteractionResult, UnifiedSearchResult } from '../lib/
 import type { HealthFoodItem } from '../lib/healthfood-api'
 import type { RegisteredMedication } from '../lib/db'
 import { ScanSheet, type ScanOutcome } from './ScanSheet'
+import { splitMedName } from '../lib/med-name'
 import { TvIngredientSheet } from './TvIngredientSheet'
 import { ResultSheet } from './ResultSheet'
 import { IngredientCard } from './IngredientCard'
@@ -354,6 +355,67 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
   const showHome = results === null && !loading
 
+  /** 검색 결과 한 줄: 이름(크게) / 용량 / 성분, 영양제는 이름 / 제조. 누르면 상세, 아래 버튼 둘 */
+  function renderResult(item: SearchResultWithRaw) {
+    const isPending = showPending === item.id
+    const isRegistered = registeredIds.has(item.id)
+    // 상세 아래 버튼: 상세를 닫고 이 줄의 버튼과 같은 동작
+    const actions = {
+      onCheck: () => void handleCheck(item),
+      onRegister: isRegistered ? undefined : () => void handleRegister(item),
+    }
+    const detailTarget: DetailTarget =
+      item.kind === 'drug'
+        ? { kind: 'drug', raw: item.raw, actions }
+        : { kind: 'healthfood', raw: item.raw, actions }
+    const parts = item.kind === 'drug' ? splitMedName(item.name) : null
+    return (
+      <li key={`${item.kind}-${item.id}`} className="result-item">
+        <button type="button" className="row result-item__main" onClick={() => onOpenDetail?.(detailTarget)}>
+          <span className="row__body">
+            {parts ? (
+              <>
+                <span className="med-row__name">{parts.name}</span>
+                {parts.dose && <span className="med-row__dose">{parts.dose}</span>}
+                <span className="row__sub">{[parts.ingredient, ...parts.notes].filter(Boolean).join(' · ') || '의약품'}</span>
+              </>
+            ) : (
+              <>
+                <span className="med-row__name">{item.name}</span>
+                {item.manufacturer && <span className="row__sub">제조 {item.manufacturer}</span>}
+                {item.kind === 'healthfood' && item.sameNameCount > 1 && (
+                  <span className="row__sub">같은 이름 신고 {item.sameNameCount}건</span>
+                )}
+              </>
+            )}
+            {isRegistered && <span className="med-badge med-badge--mine">이미 내 약</span>}
+          </span>
+          <ChevronRight className="row__chev" aria-hidden="true" />
+        </button>
+        <div className="result-item__actions">
+          <button
+            type="button"
+            className="btn btn--primary btn--small"
+            onClick={() => void handleCheck(item)}
+            disabled={isPending}
+          >
+            {isPending ? <span className="spinner" aria-hidden="true" /> : '약\u00A0궁합 보기'}
+          </button>
+          {!isRegistered && (
+            <button
+              type="button"
+              className="btn btn--secondary btn--small"
+              onClick={() => void handleRegister(item)}
+              disabled={isPending}
+            >
+              내 약에 등록
+            </button>
+          )}
+        </div>
+      </li>
+    )
+  }
+
   return (
     <>
       {/* 홈 첫 줄: 등록해 둔 내 약 요약. 누르면 내 약 탭 */}
@@ -505,78 +567,38 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         <>
           {searchedTerm && <IngredientCard term={searchedTerm} />}
 
-          <h2 className="group-label">
-            검색 결과 {results.length}개
-          </h2>
-
-          {results.length === 0 ? (
-            <div className="notice notice--info">
-              <Info aria-hidden="true" />
-              <span>"{searchedTerm}" 검색 결과가 없어요. 이름이나 띄어쓰기를 바꿔서 다시 찾아&nbsp;보세요.</span>
-            </div>
+          {results.length === 0 && !hfPending ? (
+            <>
+              <h2 className="group-label">검색 결과 0개</h2>
+              <div className="notice notice--info">
+                <Info aria-hidden="true" />
+                <span>"{searchedTerm}" 검색 결과가 없어요. 이름이나 띄어쓰기를 바꿔서 다시 찾아&nbsp;보세요.</span>
+              </div>
+            </>
           ) : (
-            <ul className="group">
-              {results.map((item) => {
-                const isPending = showPending === item.id
-                const isRegistered = registeredIds.has(item.id)
-                // 상세 아래 버튼: 상세를 닫고 이 줄의 버튼과 같은 동작
-                const actions = {
-                  onCheck: () => void handleCheck(item),
-                  onRegister: isRegistered ? undefined : () => void handleRegister(item),
-                }
-                const detailTarget: DetailTarget =
-                  item.kind === 'drug'
-                    ? { kind: 'drug', raw: item.raw, actions }
-                    : { kind: 'healthfood', raw: item.raw, actions }
-                return (
-                  <li key={`${item.kind}-${item.id}`} className="result-item">
-                    <button type="button" className="row result-item__main" onClick={() => onOpenDetail?.(detailTarget)}>
-                      <span className="row__body">
-                        <span className="row__title result-item__name">{item.name}</span>
-                        <span className="row__sub">
-                          {item.kind === 'drug' ? '의약품' : '영양제'}
-                          {isRegistered && ' (내\u00A0약에 등록됨)'}
-                        </span>
-                        {item.manufacturer && (
-                          <span className="row__sub">
-                            {item.kind === 'drug' ? '제조사' : '제조'} {item.manufacturer}
-                          </span>
-                        )}
-                        {item.kind === 'healthfood' && item.sameNameCount > 1 && (
-                          <span className="row__sub">같은 이름 신고 {item.sameNameCount}건</span>
-                        )}
-                      </span>
-                      <ChevronRight className="row__chev" aria-hidden="true" />
-                    </button>
-                    <div className="result-item__actions">
-                      <button
-                        type="button"
-                        className="btn btn--primary btn--small"
-                        onClick={() => void handleCheck(item)}
-                        disabled={isPending}
-                      >
-                        {isPending ? <span className="spinner" aria-hidden="true" /> : '약 궁합 보기'}
-                      </button>
-                      {!isRegistered && (
-                        <button
-                          type="button"
-                          className="btn btn--secondary btn--small"
-                          onClick={() => void handleRegister(item)}
-                          disabled={isPending}
-                        >
-                          내 약에 등록
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {hfPending && (
-            <p className="loading-line" role="status">
-              <span className="spinner" aria-hidden="true" /> 영양제도 찾고 있어요
-            </p>
+            // 시안 E: 탭 대신 위아래 구역. 의약품이 먼저(병용금기 판단이 있는 쪽)
+            (['drug', 'healthfood'] as const).map((kind) => {
+              const items = results.filter((r) => r.kind === kind)
+              const label = kind === 'drug' ? '의약품' : '영양제'
+              return (
+                <section key={kind} aria-label={`${label} 검색 결과`}>
+                  <h2 className="group-label">
+                    {label} {kind === 'healthfood' && hfPending ? '' : `${items.length}개`}
+                  </h2>
+                  {kind === 'healthfood' && hfPending ? (
+                    <p className="loading-line" role="status">
+                      <span className="spinner" aria-hidden="true" /> 영양제도 찾고 있어요
+                    </p>
+                  ) : items.length === 0 ? (
+                    <p className="group-note group-note--empty">
+                      이 이름의 {kind === 'drug' ? '의약품은' : '영양제는'} 찾지 못했어요.
+                    </p>
+                  ) : (
+                    <ul className="group">{items.map(renderResult)}</ul>
+                  )}
+                </section>
+              )
+            })
           )}
           {truncated && results.length > 0 && (
             <div className="notice notice--info" role="status">

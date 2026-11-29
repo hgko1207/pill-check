@@ -48,7 +48,7 @@
   --pc-placeholder: #75685C; /* 흰 바탕 5.40:1, surface-2 4.84:1 */
   --pc-border: #EAE2D5;
   --pc-divider: #F1EBE2;
-  --pc-chevron: #BCB1A3;
+  --pc-chevron: #8A7E70; /* 흰 바탕 3.96:1, 바탕색 3.62:1 (WCAG 1.4.11 그래픽 3:1) */
   --pc-mark-bg: #FFE68A; /* 형광펜. 글자 대비 13:1 */
 
   --pc-primary: #4A4FD0;
@@ -97,7 +97,7 @@ html[data-theme='dark'] {
   --pc-placeholder: #A0958A; /* surface 5.40:1, surface-2 4.85:1 */
   --pc-border: #3A3530;
   --pc-divider: #312D28;
-  --pc-chevron: #6B635A;
+  --pc-chevron: #8F857A; /* 다크 표면 4.37:1 */
   --pc-mark-bg: #5A4914; /* 형광펜. 글자 대비 7.8:1 */
   --pc-peach: #FFB98A;
   --pc-peach-bg: #3E2A1C;
@@ -270,16 +270,21 @@ input { caret-color: var(--pc-primary); }
   background: var(--pc-bg);
 }
 .topbar__back {
-  width: 56px;
+  min-width: 56px;
   height: 56px;
+  padding: 0 14px 0 6px;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   border: 0;
   border-radius: var(--pc-radius-pill);
   background: none;
-  color: var(--pc-text);
+  color: var(--pc-primary-deep);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  white-space: nowrap;
 }
 .topbar__back:active { background: var(--pc-pressed); }
 .topbar__back svg { width: 28px; height: 28px; }
@@ -1021,6 +1026,8 @@ html[data-theme='dark'] .verdict__icon { color: var(--pc-bg); }
 }
 .med-badge--danger { background: var(--pc-danger-bg); color: var(--pc-danger-ink); }
 .med-badge--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); }
+.med-badge--mine { background: var(--pc-primary-soft); color: var(--pc-primary-deep); }
+.group-note--empty { font-size: var(--fs-sub); color: var(--pc-text-muted); }
 .detail-head__alert { margin: 8px 0 0; }
 
 .detail-box { padding: 16px 18px; }

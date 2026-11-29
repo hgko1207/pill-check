@@ -127,8 +127,9 @@ export function ResultSheet({ result, product, registered, onClose, onCheckAnoth
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div className="sheet__body sheet__body--with-actions">
         <div className="topbar">
-          <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
+          <button type="button" className="topbar__back" onClick={onClose}>
             <ChevronLeft aria-hidden="true" />
+            뒤로
           </button>
           <p className="topbar__title">{product.name}</p>
         </div>
