@@ -5,7 +5,7 @@
 PillCheck V1은 **공공데이터포털(data.go.kr) 한 곳**에서 활용신청 4건을 합니다.
 **인증키는 1개**로 끝 (data.go.kr 회원당 인증키 1개로 모든 활용신청 API 호출).
 
-> 💡 **식품안전나라(foodsafetykorea.go.kr) 별도 가입 안 해도 됩니다.** 건강기능식품 정보도 data.go.kr에서 받을 수 있습니다. 식품안전나라는 추가 데이터가 필요한 V1.5+에서나 검토.
+> ⚠️ **정정(2026-11-30): 식품안전나라(foodsafetykorea.go.kr) 키도 필요합니다.** 지금 앱의 영양제 검색(`I0030`)과 회수 이력(`I0490`)은 식품안전나라 OpenAPI를 부릅니다(`web/src/lib/healthfood-api.ts`). data.go.kr과 별도 포털·별도 키이며, 발급 안내는 `web/.env.example`의 `VITE_FOODSAFETY_API_KEY` 설명을 따릅니다. 아래 data.go.kr 4건은 의약품·DUR용입니다.
 
 ---
 
@@ -90,15 +90,13 @@ http://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService07/getDrugPrdtPrmsnDtlInq
 
 ---
 
-## 2️⃣ (선택) 식품안전나라 별도 OpenAPI
+## 2️⃣ 식품안전나라 OpenAPI (웹앱 영양제 검색에 필요)
 
-> 💡 **V1에선 건너뛰세요.** data.go.kr만으로 PillCheck V1은 충분합니다.
+> 2026-11-30 정정: 처음 계획은 "V1에선 건너뛰기"였지만, 지금 앱의 영양제 검색(`I0030` 건강기능식품정보)과 회수 이력(`I0490`)은 식품안전나라 OpenAPI를 부릅니다(`web/src/lib/healthfood-api.ts`). 키가 없으면 영양제 검색만 실패합니다.
 
-식품안전나라 자체 포털(https://www.foodsafetykorea.go.kr/api/main.do)은 식약처 산하 자체 OpenAPI를 운영하고, 일부 데이터(영양성분DB 등)는 data.go.kr보다 더 풍부할 수 있습니다. 다만:
-
-- V1엔 불필요 (data.go.kr로 wedge 검증 충분)
-- V1.5에서 영양제 성분 단위 정밀 매칭이 필요해질 때 검토
-- 식품안전나라는 **별도 회원가입·별도 인증키**
+- 포털: https://www.foodsafetykorea.go.kr/api/main.do (data.go.kr과 **별도 회원가입·별도 인증키**)
+- 발급 순서는 `web/.env.example`의 `VITE_FOODSAFETY_API_KEY` 설명을 따릅니다.
+- 웹앱 `web/.env`의 `VITE_FOODSAFETY_API_KEY`(dev 프록시용), 운영은 Cloudflare Pages Secret `FOODSAFETY_API_KEY`.
 
 ---
 
@@ -119,7 +117,7 @@ notepad .env
 # data.go.kr 인증키 (Encoding) — 4개 API 모두 이 키 하나로 호출
 NEDRUG_API_KEY=여기에_data.go.kr_Encoding_키_붙여넣기
 
-# (선택) V1.5에서 식품안전나라 별도 사용 시 채우기. V1엔 비워둬도 OK.
+# 식품안전나라 인증키 (별도 포털). week0 스크립트는 안 써도 되지만 웹앱 영양제 검색에는 필요
 FOODSAFETY_API_KEY=
 ```
 
@@ -136,7 +134,7 @@ notepad .env
 # data.go.kr 인증키 (Encoding) — 4개 API 모두 이 키 하나로 호출
 VITE_NEDRUG_API_KEY=여기에_data.go.kr_Encoding_키_붙여넣기
 
-# (선택) V1.5 식품안전나라용. V1엔 비워둬도 OK.
+# 식품안전나라 인증키 (별도 포털) — 영양제 검색에 필요. 비우면 영양제 검색만 실패
 VITE_FOODSAFETY_API_KEY=
 ```
 
@@ -148,7 +146,7 @@ VITE_FOODSAFETY_API_KEY=
 
 ## 흔한 실수 체크리스트
 
-- [ ] **식품안전나라 별도 가입 시도** → V1엔 불필요. data.go.kr 한 곳에서 끝.
+- [ ] **식품안전나라 키를 빼먹음** → 의약품은 되는데 영양제 검색만 실패. 식품안전나라 키도 따로 받는다(2026-11-30 정정).
 - [ ] **Decoding 키 사용** → Encoding 키여야 함
 - [ ] 활용목적을 한 단어로 작성 ("테스트") → 가끔 반려. 한 줄 이상 구체적으로
 - [ ] 활용신청 즉시 호출 → 인증키 활성화에 5분~1시간 걸릴 수 있음

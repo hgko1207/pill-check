@@ -104,7 +104,8 @@
 - 안 하는 것: 글꼴(CLS) 손보기, html5-qrcode 교체
 - 멈춤 조건: A 뒤에도 첫 JS가 500kB를 넘으면 B로 갈지 묻는다. 오프라인에서 바코드 화면이 안 열리면 멈춘다.
 
-### [ ] 85. README·web/README·CLAUDE.md를 지금 상태로
+### [x] 85. README·web/README·CLAUDE.md를 지금 상태로
+- 완료(2026-11-30): `README.md` 다시 씀(운영 중 상태, 키 두 개 표 — 식품안전나라는 별도 포털·영양제 검색에 필수, 실행·검증 명령, 구조에 functions·migrations·gate-search, Stack에 Pages Functions·D1·KV·Gemini, 색 표 빨강/노랑(효능군 중복·성분 겹침)/회색 + 초록을 내지 않는 이유). `web/README.md` 다시 씀(환경 변수 표, 가족 연결 로컬 실행, 배포 — 미리보기 환경엔 키를 따로 넣어야 함, 폴더 구조, 알려진 제약에 DUR 시간 초과·영양제 바코드 불가·feasibility 페이지). `CLAUDE.md`: 첫 줄 "초록" 제거, 예시 `ResultSheet.tsx`, 검증 명령 3번에 네트워크 없는 검사 스크립트 6개. `docs/api-key-guide.md`: "식품안전나라 가입 불필요"를 정정하고 2️⃣ 절을 "웹앱 영양제 검색에 필요"로. 바꾸지 않은 것: `CLAUDE.md` "하지 말 것"의 "초록도 '충돌이 확인되지 않음(참고용)'이다" 문장(규칙 문장이라 멈춤 조건 — 사용자 확인 필요), 식품안전나라 발급 절차 자체(`.env.example` 설명을 가리키기만, 새 절차는 쓰지 않음). 검증: 문서에 적은 경로 20개 존재 확인, 검사 스크립트 6개 실행 모두 exit 0.
 - 목표: 새로 받은 사람이 README대로 하면 의약품·영양제 검색이 dev에서 돈다(식품안전나라 키 `VITE_FOODSAFETY_API_KEY` 발급을 필수로 안내). README의 상태("Week 0 빌드 시작 전"), 구성("Backend 없음", "Vercel"), 색 표("노랑 = DUR 병용주의", "초록" 줄)가 지금 코드와 맞는다(노랑 = 효능군 중복·성분 겹침, 앱은 초록을 내지 않음, Pages Functions·D1·KV). `web/README.md` 기능 목록·폴더 구조가 지금 상태. `CLAUDE.md:3`의 "초록" 제거, `:15` 예시 `InteractionResultCard.tsx` → `ResultSheet.tsx`, 검증 명령에 네트워크 없는 검사 스크립트(`node scripts/gate-search/check-*.mjs`, check-dur·자료 필요 2개 제외) 추가. `docs/api-key-guide.md:8`의 "식품안전나라 가입 안 해도 됨" 정정.
 - 맥락: 점검 문서 P1 2건 + 테스트 P1(검사 스크립트가 어디에도 연결 안 됨)의 문서 쪽. 배포해 다른 사람이 볼 때 혼란.
 - 변경할 파일: `README.md`, `web/README.md`, `CLAUDE.md`, `docs/api-key-guide.md`
