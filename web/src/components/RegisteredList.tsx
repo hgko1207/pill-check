@@ -11,7 +11,7 @@ import { friendlyError } from '../lib/errors'
 import { getDrugBySeq } from '../lib/nedrug-api'
 import { getHealthFoodByReportNo } from '../lib/healthfood-api'
 import { findConflictsAmong, type AmongResult } from '../lib/dur'
-import { MedBadge, MedsDurNotice } from './MedsDurNotice'
+import { MedBadge, MedsDurNotice, type AmongStatus } from './MedsDurNotice'
 import { splitMedName } from '../lib/med-name'
 import type { DetailActions, DetailCaution, DetailTarget } from './DetailModal'
 
@@ -29,25 +29,35 @@ interface Props {
 export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult }: Props) {
   const [meds, setMeds] = useState<RegisteredMedication[]>([])
   const [loading, setLoading] = useState(true)
-  // 내 약끼리 병용금기 (plan.md 61). 대조 전이거나 대조 자체가 실패하면 undefined — 아무것도 띄우지 않는다
+  // 내 약끼리 병용금기 (plan.md 61). 대조 전이거나 대조 자체가 실패하면 undefined
   const [dur, setDur] = useState<AmongResult | undefined>()
+  // 대조 진행 상태: 확인 중이면 "확인하고 있어요", 실패하면 "확인하지 못했어요 + 다시 확인" (plan.md 83)
+  const [durStatus, setDurStatus] = useState<AmongStatus>('idle')
+  // 지우기·다시 확인으로 대조가 겹치면 마지막 것만 화면에 반영한다
+  const amongSeq = useRef(0)
   const { confirm, toast } = useDialog()
 
   const checkAmong = useCallback(
     (list: RegisteredMedication[], isCurrent: () => boolean = () => true, report?: (r: AmongResult) => void) => {
+    const seq = ++amongSeq.current
+    const current = () => isCurrent() && seq === amongSeq.current
     setDur(undefined)
     if (list.length < 2) {
+      setDurStatus('idle')
       report?.({ conflicts: [], unchecked: 0 })
       return
     }
+    setDurStatus('checking')
     findConflictsAmong(list)
       .then((r) => {
-        if (!isCurrent()) return
+        if (!current()) return
         setDur(r)
+        setDurStatus('idle')
         report?.(r)
       })
       .catch(() => {
-        /* 초록으로 단정하지 않으므로 빈칸이 안전하다 */
+        // 초록으로 단정하지 않는다: 결과 대신 "확인하지 못했어요"를 보인다
+        if (current()) setDurStatus('failed')
       })
     },
     [],
@@ -175,7 +185,7 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
 
   return (
     <>
-      <MedsDurNotice result={dur} page onRetry={() => checkAmong(meds)} />
+      <MedsDurNotice result={dur} page status={durStatus} onRetry={() => checkAmong(meds)} />
       <h2 className="group-label">
         등록한 약 <span className="num">{meds.length}</span>/{MAX_MEDICATIONS}
       </h2>

@@ -20,8 +20,13 @@ export function pairLabel(aName: string, bName: string): string {
   return `${a}${andParticle(a)} ${shortMedName(bName)}`
 }
 
+/** 내 약끼리 대조 진행 상태 (내 약 탭, plan.md 83) */
+export type AmongStatus = 'idle' | 'checking' | 'failed'
+
 interface Props {
   result: AmongResult | undefined
+  /** 내 약 탭에서만: 확인 중·실패 표시 */
+  status?: AmongStatus
   /** 내 약 탭: 화면 폭 여백, 회색 안내에 "다시 확인" 버튼 */
   page?: boolean
   onRetry?: () => void
@@ -119,7 +124,29 @@ export function MedFlag({ result, kind, itemSeq }: { result: AmongResult | undef
  * 병용금기 짝은 빨강, 같은 효능군·계열 짝은 노랑(plan.md 64).
  * 충돌이 없으면 아무것도 띄우지 않는다 — 초록으로 "괜찮다"고 단정하지 않는다.
  */
-export function MedsDurNotice({ result, page = false, onRetry }: Props) {
+export function MedsDurNotice({ result, page = false, onRetry, status = 'idle' }: Props) {
+  if (page && status === 'checking') {
+    return (
+      <p className="loading-line family-dur--page" role="status">
+        <span className="spinner" aria-hidden="true" /> 약끼리 같이 드셔도 되는지 확인하고&nbsp;있어요
+      </p>
+    )
+  }
+  if (page && status === 'failed') {
+    return (
+      <div className="family-dur family-dur--unknown family-dur--page" role="alert">
+        <AlertCircle aria-hidden="true" />
+        <div>
+          <span>약끼리 같이 드셔도 되는지 확인하지 못했어요. 인터넷 연결을 보고 다시 확인해&nbsp;주세요.</span>
+          {onRetry && (
+            <button type="button" className="btn btn--secondary btn--small family-dur__retry" onClick={onRetry}>
+              다시 확인
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
   if (!result) return null
   if (page) return <MedsCareCards result={result} onRetry={onRetry} />
   const { unchecked } = result
