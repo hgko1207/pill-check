@@ -771,6 +771,7 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
   line-height: 1.6;
 }
 .dont-box__list li + li { margin-top: 6px; }
+.glance__tip { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--pc-radius-s); background: var(--pc-primary-soft); color: var(--pc-primary-deep); font-size: var(--fs-body); line-height: 1.5; font-weight: 600; }
 .dont-box__rest { margin: 10px 0 0; font-size: var(--fs-sub); line-height: 1.5; }
 /* 한눈에 보기: 질문마다 카드 하나, 사이 12px */
 .glance-list > .group + .dont-box,
@@ -1004,8 +1005,9 @@ button.care-card:active { filter: brightness(0.97); }
 
 .doc-table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--pc-border); border-radius: var(--pc-radius-s); }
 .doc-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); line-height: 1.5; }
-.doc-table th, .doc-table td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--pc-divider); }
-.doc-table th { background: var(--pc-surface-2); font-weight: 700; white-space: nowrap; }
+/* 칸 안은 낱말 단위로 줄바꿈(keep-all): "만 7세~8세"가 글자마다 꺾이지 않고, 머리 줄도 줄바꿈해 열이 화면 밖으로 밀리지 않게 */
+.doc-table th, .doc-table td { padding: 10px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--pc-divider); word-break: keep-all; overflow-wrap: anywhere; }
+.doc-table th { background: var(--pc-surface-2); font-weight: 700; }
 .doc-table tr:last-child td { border-bottom: 0; }
 
 .meta-list { margin: 4px 0 0; }

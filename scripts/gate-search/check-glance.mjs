@@ -2,7 +2,7 @@
 // 강조는 모양만 바꾸고 원문 글자는 바꾸면 안 된다. 네트워크가 필요 없다.
 // Node 22.18+/24 (타입 제거로 .ts를 바로 import).
 // 실행: node scripts/gate-search/check-glance.mjs   → 기대와 다르면 exit 1
-import { isSubheadLine, markDose } from '../../web/src/lib/xmlDoc.ts'
+import { isSubheadLine, markDose, isTableParagraph, paragraphToNodes, docLines, docHasTable, findDontArticle } from '../../web/src/lib/xmlDoc.ts'
 
 let failed = 0
 function expect(label, actual, want) {
@@ -50,6 +50,21 @@ const sub = [
   ['[나이아신] 체내 에너지 생성에 필요', false],
 ]
 for (const [line, want] of sub) expect(`소제목 "${line}"`, isSubheadLine(line), want)
+
+// 5) <table> 없이 <tbody>로 오는 표 (어린이타이레놀산 202005623 용법용량, 2026-11-30 운영 응답에서 줄였음) — plan.md 80
+const bareTable = `<tbody> <tr> <td style="width:92pt"> <p>연령</p> </td> <td> <p>몸무게</p> </td> <td> <p>이 약 1회 권장용량</p> </td> </tr>
+ <tr> <td> <p>만 7세~8세</p> </td> <td> <p>23 ~ 29.9 kg</p> </td> <td> <p>2포</p> </td> </tr> </tbody>`
+expect('표 문단 감지(<tbody>)', isTableParagraph(bareTable), true)
+expect('표 문단 감지(글)', isTableParagraph('다음 1회 권장용량을 4 ~ 6시간 마다 복용한다.'), false)
+expect('표로 나뉨', paragraphToNodes(bareTable), [{ type: 'table', rows: [['연령', '몸무게', '이 약 1회 권장용량'], ['만 7세~8세', '23 ~ 29.9 kg', '2포']] }])
+expect('<tr>만 있는 표 + 앞 글', paragraphToNodes('<p>주:</p><tr><td>A</td><td>B</td></tr>'), [{ type: 'text', content: '주:' }, { type: 'table', rows: [['A', 'B']] }])
+expect('<table> 있는 표는 그대로', paragraphToNodes('<table><tr><td>X</td></tr></table>'), [{ type: 'table', rows: [['X']] }])
+const udDoc = { title: '용법용량', sections: [{ title: '', articles: [{ title: '', paragraphs: ['만 7 ~ 12세의 소아:', '다음 1회 권장용량을 4 ~ 6시간 마다 복용한다.', bareTable] }] }] }
+expect('한눈에 보기 줄에 표 조각 없음', docLines(udDoc), ['만 7 ~ 12세의 소아:', '다음 1회 권장용량을 4 ~ 6시간 마다 복용한다.'])
+expect('표 있음 표시', docHasTable(udDoc), true)
+expect('표 없음 표시', docHasTable({ title: '', sections: [{ title: '', articles: [{ title: '', paragraphs: ['글'] }] }] }), false)
+const nbDoc = { title: '', sections: [{ title: '', articles: [{ title: '1. 다음 환자는 복용하지 말 것', paragraphs: ['1) 과민증 환자', bareTable] }] }] }
+expect('하지 말 것 목록에 표 조각 없음', findDontArticle(nbDoc)?.items, ['1) 과민증 환자'])
 
 console.log(failed ? `\n${failed}건 실패` : '\n모두 통과')
 process.exit(failed ? 1 : 0)

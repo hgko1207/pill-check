@@ -16,6 +16,7 @@ import {
   paragraphToReadable,
   paragraphToNodes,
   docLines,
+  docHasTable,
   plainLines,
   leadLines,
   findDontArticle,
@@ -249,7 +250,11 @@ function DrugDetail({ item, cautions }: { item: NedrugItem; cautions?: DetailCau
       <Glance
         rows={[
           { kind: 'use', ...leadLines(docLines(ee)) },
-          { kind: 'how', ...leadLines(docLines(ud)) },
+          {
+            kind: 'how',
+            ...leadLines(docLines(ud)),
+            note: docHasTable(ud) ? "나이·몸무게별 용량표는 아래 '식약처 원문 전체 보기'에 있어요." : undefined,
+          },
         ]}
         dont={findDontArticle(nb)}
       />
@@ -655,10 +660,10 @@ function Glance({
   rows,
   dont,
 }: {
-  rows: { kind: GlanceKind; lines: string[]; more: boolean }[]
+  rows: { kind: GlanceKind; lines: string[]; more: boolean; note?: string }[]
   dont?: { title: string; items: string[] } | null
 }) {
-  const shown = rows.filter((r) => r.lines.length > 0)
+  const shown = rows.filter((r) => r.lines.length > 0 || r.note)
   if (shown.length === 0 && !dont) return null
   const head = dont?.items.slice(0, DONT_HEAD) ?? []
   const restCount = (dont?.items.length ?? 0) - head.length
@@ -676,6 +681,7 @@ function Glance({
         {r.lines.map((line, i) => (
           <GlanceLine key={i} line={line} mark={r.kind === 'how'} />
         ))}
+        {r.note && <p className="glance__tip">{r.note}</p>}
       </div>
     )
   }
@@ -781,20 +787,22 @@ function DocNodes({ nodes }: { nodes: DocNode[] }) {
 
 function DocTable({ rows }: { rows: string[][] }) {
   if (rows.length === 0) return null
-  // 첫 행을 머리로 본다 (간단 추정)
-  const [header, ...body] = rows
+  // 첫 행을 머리로 본다 (간단 추정). 한 줄뿐인 표는 머리 없이 본문으로 (머리는 줄바꿈을 안 해 옆으로 잘렸다)
+  const [header, ...body] = rows.length > 1 ? rows : [[], ...rows]
   return (
     <div className="doc-table-wrap">
       <table className="doc-table">
-        <thead>
-          <tr>
-            {header.map((cell, ci) => (
-              <th key={ci} scope="col">
-                {cell}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {header.length > 0 && (
+          <thead>
+            <tr>
+              {header.map((cell, ci) => (
+                <th key={ci} scope="col">
+                  {cell}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {body.map((row, ri) => (
             <tr key={ri}>

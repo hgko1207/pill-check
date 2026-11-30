@@ -54,8 +54,15 @@ export function parseDoc(xml: string | null | undefined): ParsedDoc | null {
         const articleTitle = articleEl.getAttribute('title') ?? ''
         const paragraphs: string[] = []
         articleEl.querySelectorAll('PARAGRAPH').forEach((p) => {
+          const raw = p.textContent ?? ''
+          // 표 문단은 HTML 그대로 둔다: 원문 전체 화면이 표(`paragraphToNodes`)로 그린다.
+          // 예전에는 여기서 글자로 풀어 버려 표가 "연령 | 몸무게"로 깨졌다 (plan.md 80)
+          if (isTableParagraph(raw)) {
+            paragraphs.push(raw.trim())
+            return
+          }
           // PARAGRAPH 안에 HTML 태그가 그대로 들어있는 경우(식약처 응답 패턴) 정화 + 줄바꿈 보존
-          const txt = paragraphToReadable(p.textContent ?? '')
+          const txt = paragraphToReadable(raw)
           if (txt) paragraphs.push(txt)
         })
         // PARAGRAPH가 없으면 ARTICLE 자체 textContent 사용
@@ -75,7 +82,20 @@ export function parseDoc(xml: string | null | undefined): ParsedDoc | null {
   }
 }
 
-/** 문서 글을 위에서부터 줄로 편다(항목 제목, 문단 줄). 빈 줄은 뺀다. 상세 "한눈에 보기"용 */
+/**
+ * 표 문단인가. 식약처 원문 표는 `<table>` 없이 `<tbody>`·`<tr>`부터 오기도 한다
+ * (어린이타이레놀산 용법용량 `PARAGRAPH tagName="table"`, 2026-11-30 운영 응답 확인)
+ */
+export function isTableParagraph(p: string): boolean {
+  return /<tr[\s>]/i.test(p)
+}
+
+/** 문서에 표 문단이 있나. 한눈에 보기는 표를 줄로 풀지 않고 "원문 전체 보기에 있어요"로 안내한다 */
+export function docHasTable(doc: ParsedDoc | null): boolean {
+  return !!doc?.sections.some((s) => s.articles.some((a) => a.paragraphs.some(isTableParagraph)))
+}
+
+/** 문서 글을 위에서부터 줄로 편다(항목 제목, 문단 줄). 빈 줄과 표 문단은 뺀다. 상세 "한눈에 보기"용 */
 export function docLines(doc: ParsedDoc | null): string[] {
   if (!doc) return []
   if (doc.rawFallback) return splitLines(doc.rawFallback)
@@ -83,7 +103,7 @@ export function docLines(doc: ParsedDoc | null): string[] {
   for (const section of doc.sections) {
     for (const article of section.articles) {
       if (article.title.trim()) out.push(article.title.trim())
-      for (const p of article.paragraphs) out.push(...splitLines(p))
+      for (const p of article.paragraphs) if (!isTableParagraph(p)) out.push(...splitLines(p))
     }
   }
   return out
@@ -173,7 +193,7 @@ export function findDontArticle(doc: ParsedDoc | null): { title: string; items: 
       if (!/하지\s*말/.test(article.title)) continue
       return {
         title: article.title.replace(/^\s*\(?\d+\)?[.)]\s*/, '').trim(),
-        items: article.paragraphs.flatMap(splitLines),
+        items: article.paragraphs.filter((p) => !isTableParagraph(p)).flatMap(splitLines),
       }
     }
   }
@@ -213,8 +233,9 @@ function stripTags(s: string): string {
  *
  * 표가 없으면 [{type:'text', content: paragraphToReadable(raw)}] 단일 노드.
  */
-export function paragraphToNodes(raw: string | null | undefined): DocNode[] {
-  if (!raw) return []
+export function paragraphToNodes(input: string | null | undefined): DocNode[] {
+  if (!input) return []
+  const raw = wrapBareTable(input)
   if (!/<table[^>]*>/i.test(raw)) {
     const text = paragraphToReadable(raw)
     return text ? [{ type: 'text', content: text }] : []
@@ -243,6 +264,18 @@ export function paragraphToNodes(raw: string | null | undefined): DocNode[] {
   }
 
   return nodes
+}
+
+/** `<table>` 없이 온 표(`<tbody>…</tbody>` 또는 `<tr>…</tr>`)를 `<table>`로 감싼다. 앞뒤 글은 그대로 둔다 */
+function wrapBareTable(raw: string): string {
+  if (/<table[\s>]/i.test(raw) || !isTableParagraph(raw)) return raw
+  const lower = raw.toLowerCase()
+  const open = /<tbody[\s>]/i.test(raw) ? lower.search(/<tbody[\s>]/) : lower.search(/<tr[\s>]/)
+  const closeTag = open >= 0 && lower.startsWith('<tbody', open) ? '</tbody>' : '</tr>'
+  const closeAt = lower.lastIndexOf(closeTag)
+  if (open < 0 || closeAt < open) return raw
+  const end = closeAt + closeTag.length
+  return `${raw.slice(0, open)}<table>${raw.slice(open, end)}</table>${raw.slice(end)}`
 }
 
 function parseTableRows(tableHtml: string): string[][] {
