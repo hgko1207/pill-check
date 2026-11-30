@@ -125,6 +125,9 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
   /** 의약품이나 영양제 결과가 전체 건수보다 적게 왔다 (종류별 10건까지만 받는다, plan.md 62) */
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 마지막 검색에서 의약품·영양제 요청이 실패했나. 실패를 "결과 없음"으로 말하지 않으려고 따로 든다 (plan.md 79)
+  const [drugFailed, setDrugFailed] = useState(false)
+  const [hfFailed, setHfFailed] = useState(false)
   const [warn, setWarn] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
@@ -180,6 +183,8 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       setError(null)
       setWarn(null)
       setInfo(null)
+      setDrugFailed(false)
+      setHfFailed(false)
 
       // 영양제는 따로 받는다: 식품안전나라가 멈추면 함수가 12초 뒤에야 실패를 준다 (plan.md 57·59)
       const hfTask = searchHealthFood(q).then(
@@ -221,6 +226,8 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       // 의약품 검색이 실패하면 오류, 영양제만 실패하면 경고 (의약품 결과는 살아 있음)
       if (drugError) setError(drugError)
       else if (hf.error) setWarn(hf.error)
+      setDrugFailed(drugError !== null)
+      setHfFailed(hf.error !== null)
       setHfPending(false)
       setLoading(false)
     },
@@ -243,6 +250,8 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       setError(null)
       setWarn(null)
       setInfo(null)
+      setDrugFailed(false)
+      setHfFailed(false)
       setQuery(drugs[0].name)
       setSearchedTerm(drugs[0].name)
       setResults(drugs)
@@ -273,6 +282,8 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     setError(null)
     setWarn(null)
     setInfo(null)
+    setDrugFailed(false)
+    setHfFailed(false)
     inputRef.current?.focus()
   }
 
@@ -468,7 +479,19 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       {error && (
         <div className="notice notice--error" role="alert">
           <CircleAlert aria-hidden="true" />
-          <span>{error}</span>
+          <span>
+            {error}
+            {drugFailed && searchedTerm && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--small notice__retry"
+                onClick={() => void handleSearch(searchedTerm)}
+                disabled={loading}
+              >
+                다시 찾기
+              </button>
+            )}
+          </span>
         </div>
       )}
       {info && !error && (
@@ -480,7 +503,19 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       {warn && !error && (
         <div className="notice notice--warn" role="status">
           <TriangleAlert aria-hidden="true" />
-          <span>{warn}</span>
+          <span>
+            {warn}
+            {hfFailed && searchedTerm && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--small notice__retry"
+                onClick={() => void handleSearch(searchedTerm)}
+                disabled={loading}
+              >
+                다시 찾기
+              </button>
+            )}
+          </span>
         </div>
       )}
 
@@ -521,7 +556,9 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         <>
           {searchedTerm && <IngredientCard term={searchedTerm} />}
 
-          {results.length === 0 && !hfPending ? (
+          {results.length === 0 && !hfPending && drugFailed ? null : results.length === 0 &&
+            !hfPending &&
+            !hfFailed ? (
             <>
               <h2 className="group-label">검색 결과 0개</h2>
               <div className="notice notice--info">
@@ -537,11 +574,18 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
               return (
                 <section key={kind} aria-label={`${label} 검색 결과`}>
                   <h2 className="group-label">
-                    {label} {kind === 'healthfood' && hfPending ? '' : `${items.length}개`}
+                    {label}{' '}
+                    {(kind === 'healthfood' && hfPending) || (kind === 'drug' ? drugFailed : hfFailed)
+                      ? ''
+                      : `${items.length}개`}
                   </h2>
                   {kind === 'healthfood' && hfPending ? (
                     <p className="loading-line" role="status">
                       <span className="spinner" aria-hidden="true" /> 영양제도 찾고 있어요
+                    </p>
+                  ) : (kind === 'drug' ? drugFailed : hfFailed) ? (
+                    <p className="group-note group-note--empty">
+                      {label} 정보를 불러오지 못했어요. 위 안내를 보고 다시 찾아&nbsp;주세요.
                     </p>
                   ) : items.length === 0 ? (
                     <p className="group-note group-note--empty">

@@ -25,6 +25,89 @@
 - 멈춤 조건: 이럴 땐 멈추고 묻는다
 -->
 
+> **79~85: 전체 점검 P1 고치기 (2026-11-30 계획, 승인 대기).** 근거 `.audit/20261130T1318Z-audit.md`(78/100, P0 없음). 사용자에게 바로 보이는 것부터: 79 검색 오류 문구 → 80 용량표 → 81 빼기 안내 → 82 영양제 오류 → 83 대조 중 표시 → 84 첫 화면 번들 → 85 문서. 같은 브랜치 `feat/redesign-e`(PR #16)에 작업별 커밋. 74(글자 체계)는 아버님 폰 설정값을 받을 때까지 그대로 대기. 다 끝나면 같은 대상을 `/cc-ready-extras:audit`로 다시 재서 되풀이 목록이 줄었는지 본다.
+
+### [x] 79. 검색이 오류로 끝나면 "결과가 없어요"를 띄우지 않기
+- 완료(2026-11-30): `SearchScreen.tsx` `drugFailed`·`hfFailed` 상태. 의약품 실패 + 결과 0이면 결과 영역을 그리지 않고 오류 띠에 "다시 찾기", 영양제만 실패면 경고 띠에 "다시 찾기"와 영양제 구역 "영양제 정보를 불러오지 못했어요"(구역 제목에 개수 안 붙임). 진짜 0건만 "검색 결과가 없어요". `App.css` `.notice__retry`. 검증: typecheck. 헤드리스 412px(요청을 서비스별로 504·오프라인·운영 중계로): 의약품 504 → 오류 띠 + 다시 찾기만, 둘 다 504 → 같음, 오프라인 → "인터넷 연결이 불안정해요…" + 다시 찾기, 영양제 504("비타민D") → 의약품 1개 + 영양제 "불러오지 못했어요" + 경고 띠, 정상 "타이레놀" 7개, 없는 이름 → 결과 없음 안내, 오류 뒤 다시 찾기 → 7개. 콘솔 오류 없음.
+- 목표: 의약품 검색이 서버 오류·오프라인으로 실패하면 오류 띠(`friendlyError` 문구)와 그 안의 "다시 찾기" 버튼만 보이고, "검색 결과 0개"·"검색 결과가 없어요. 이름이나 띄어쓰기를 바꿔서…"는 나오지 않는다. 영양제 결과가 있으면 영양제 구역은 그대로 보인다. 진짜 0건(오류 없음)일 때는 지금처럼 결과 없음 안내.
+- 맥락: 점검 화면 문구 P1. 서버가 느린 때 어르신이 철자를 고치는 엉뚱한 행동을 하게 된다(이 PC에서 자주 재현, `scan/audit-err-search.png`).
+- 변경할 파일:
+  - `web/src/components/SearchScreen.tsx` — `handleSearch`(:168-226)가 의약품 실패를 따로 기억(`drugFailed`), 결과 영역(:520 근처)에서 실패면 결과 없음 안내·의약품 "0개" 구역 대신 오류 띠 + 다시 찾기. 오류 띠는 지금 `error` 띠 재사용
+  - `web/src/App.css` — 오류 띠 안 버튼 자리(필요하면)
+- 참조: `MedsDurNotice.tsx`의 "다시 확인" 버튼(`family-dur__retry`), `ResultSheet.tsx`의 "지금은 확인할 수 없어요 + 다시 확인"
+- 검증: typecheck, build. 헤드리스 412px + `scan/mock.mjs` 'error' 모드(의약품만 500 / 둘 다 500 / 오프라인)와 'pass' 모드(정상, 없는 이름 → 결과 없음 안내 그대로). 다시 찾기 누르면 같은 검색어로 다시. 라이트·다크 스크린샷.
+- 안 하는 것: 자동 재시도, 영양제만 실패할 때의 경고 띠 모양(82에서 문구만)
+- 멈춤 조건: 없음
+
+### [ ] 80. 식약처 용량표가 표로 보이게 (어린이 타이레놀 등)
+- 목표: `<table>` 없이 `<tbody>`/`<tr>`로 시작하는 원문 표(예: 어린이타이레놀산 202005623 용법용량, `PARAGRAPH tagName="table"`)가 "식약처 원문 전체" 화면에서 표(`doc-table`)로 보인다. 한눈에 보기("어떻게 먹나요?")에는 "| 몸무게" 같은 표 조각이 나오지 않고, 표가 있으면 "연령·몸무게별 용량표는 아래 '식약처 원문 전체 보기'에 있어요" 한 줄이 나온다.
+- 맥락: 점검 기능 P1. 아이 약 용량은 틀리면 위험한데 지금은 머리 줄만 세 줄로 보이고 연령별 줄이 빠진다. 원인 확인(2026-11-30, 운영 중계): 원문 표가 `<![CDATA[<tbody> <tr> <td>…`로 와서 `paragraphToNodes`의 `/<table[^>]*>/` 검사(`web/src/lib/xmlDoc.ts:218`)를 통과 못 하고 `paragraphToReadable`(:295 `</td><td>` → " | ")로 떨어진다.
+- 변경할 파일:
+  - `web/src/lib/xmlDoc.ts` — 표 감지를 `<table|<tbody|<tr`로 넓히고 `<table>` 없는 조각도 `parseTableRows`로. `docLines`(:79)는 표 문단을 줄로 풀지 않고 건너뛰되 "표가 있었다"를 알 수 있게(예: 반환값에 표시 줄 또는 별도 함수)
+  - `web/src/components/DetailModal.tsx` — 한눈에 보기 "어떻게 먹나요?"에 표 안내 한 줄
+  - `scripts/gate-search/check-glance.mjs` — `<tbody>`로 시작하는 표 문단 사례 추가(표로 나뉘는지, docLines에 " | "가 안 나오는지)
+- 참조: `xmlDoc.ts` `paragraphToNodes`·`parseTableRows`, `DetailModal.tsx` `DocTable`, 기존 `check-glance.mjs` 32건
+- 검증: typecheck, build, `node scripts/gate-search/check-glance.mjs`(기존 32건 + 새 사례 통과). 헤드리스로 어린이타이레놀산 상세(한눈에 보기, 원문 전체 표) 라이트·다크·글자 크게, 타이레놀정500·노비르정 상세가 전과 같은지.
+- 안 하는 것: 표를 한눈에 보기 안에 그리기, 표 머리 자동 추정 개선(첫 줄을 머리로 보는 지금 방식 유지)
+- 멈춤 조건: 다른 품목에서 `<tbody>` 없이 `<tr>`만 오는 등 형태가 더 갈라지면 사례를 보여 주고 묻는다.
+
+### [ ] 81. "빼기" 안내 맞추기 (사용법·설정·조사)
+- 목표: 사용법 화면의 "내 약 탭에서 그 약 오른쪽의 지우기를 눌러요"(`GuideModal.tsx:82`)가 "내 약에서 그 약을 눌러 맨 아래 '내 약에서 빼기'를 눌러요"로, 설정의 "하나씩 지우려면 내 약 탭에서 지워 주세요"(`SettingsPage.tsx:160`)가 같은 안내로, 20개 초과 안내(`errors.ts` MedicationLimitError "지운 뒤")가 "뺀 뒤"로 바뀐다. "약 궁합 보기을" → "를"(`GuideModal.tsx:65`, `RegisteredList.tsx:163`). 앱 전체에서 약 하나를 내리는 동작 이름은 "빼기"(설정의 "등록한 약 모두 지우기"는 기기 초기화 성격이라 그대로).
+- 맥락: 점검 사용성 P1(일관성 2점). 73에서 버튼을 옮기고 안내는 그대로 뒀다.
+- 변경할 파일: `web/src/components/GuideModal.tsx`, `web/src/components/SettingsPage.tsx`, `web/src/components/RegisteredList.tsx`, `web/src/lib/errors.ts`
+- 참조: `RegisteredList.tsx` 확인 창 "내 약에서 뺄까요? / 빼기"
+- 검증: typecheck, build. `grep -rn "지우기\|지워\|지운" web/src`로 남은 곳을 보고 하나씩 판단해 결과를 적는다. 헤드리스로 사용법 화면 스크린샷.
+- 안 하는 것: 가족 화면 문구(가족 탭 약 빼기는 다른 동작)
+- 멈춤 조건: 없음
+
+### [ ] 82. 영양제 서버 오류를 알아듣게 (전용 오류 클래스)
+- 목표: 식품안전나라가 500·504·시간 초과면 "영양제 정보 서버가 잠시 응답하지 않아요. 의약품 결과는 그대로 볼 수 있어요." 같은 문구가 나온다(지금은 "문제가 생겼어요"). 400(서버가 거부하는 글자, 예: `<`)이면 의약품·영양제 모두 "(오류 400)" 숫자 대신 "약 이름에 쓸 수 없는 글자가 있어요. 그 글자를 빼고 다시 찾아 주세요."
+- 맥락: 점검 화면 문구 P1 + P2(`errors.ts:26`). CLAUDE.md "새 외부 API 클라이언트는 전용 Error 클래스 + friendlyError 연결" 규칙과도 맞춘다.
+- 변경할 파일:
+  - `web/src/lib/healthfood-api.ts` — `FoodSafetyRequestError(status)` 추가, `fetchServicePage`(:176-186)의 `!res.ok`·시간 초과에서 던짐
+  - `web/src/lib/errors.ts` — `FoodSafetyRequestError` 연결, `NedrugRequestError` 400 문구
+- 참조: `nedrug-api.ts` `NedrugRequestError`, `errors.ts`의 `NedrugRequestError` 분기
+- 검증: typecheck, build. 헤드리스 mock으로 foodsafety 504·500, nedrug 400, 둘 다 정상. 문구가 띠에 맞게 나오는지 스크린샷.
+- 안 하는 것: 재시도, 중계 함수 변경
+- 멈춤 조건: 없음
+
+### [ ] 83. 내 약끼리 확인하는 동안 표시, 실패하면 다시 확인
+- 목표: 내 약 탭에서 대조가 끝나기 전에는 맨 위에 "약끼리 같이 드셔도 되는지 확인하고 있어요"(스피너) 한 줄이 보이고, 대조 자체가 실패하면 "확인하지 못했어요 + 다시 확인" 안내가 보인다(지금은 아무것도 안 보이다가 카드가 툭 나타남). 결과가 오면 지금의 케어 카드 그대로. 약이 1개 이하면 아무것도 안 보인다.
+- 맥락: 점검 성능 P1. 첫 대조는 최대 12초 안팎(plan.md 68)이라 그동안 "문제없다"로 오해할 수 있다.
+- 변경할 파일:
+  - `web/src/components/RegisteredList.tsx` — `checkAmong`(:27)이 확인 중·실패 상태를 들고, 실패를 조용히 넘기지 않음
+  - `web/src/components/MedsDurNotice.tsx` — 내 약 탭(`page`)에 확인 중·실패 표시(기존 `family-dur--unknown` 모양 재사용)
+- 참조: `MedsDurNotice.tsx` `unchecked > 0` 안내와 "다시 확인", `.loading-line` 스피너
+- 검증: typecheck, build. 헤드리스: DUR 캐시를 비우고 내 약 3개(노비르·심바로드 포함) → 확인 중 줄이 보였다가 빨간 카드로, mock 'error' → 실패 안내 → 다시 확인(pass) → 카드. 라이트·다크.
+- 안 하는 것: 가족 탭(같은 문제지만 화면 구조가 달라 따로), DUR 요청 나눠 보내기(70)
+- 멈춤 조건: 없음
+
+### [ ] 84. 첫 화면 번들 줄이기 (바코드 라이브러리 나중에 받기)
+- 목표: 바코드 화면(`ScanSheet` → `BarcodeScanner` → html5-qrcode)을 버튼을 누를 때 받는다. 빌드에서 첫 JS가 500kB 아래로 내려가 경고가 사라지고, html5-qrcode가 첫 번들에 없다. Lighthouse(휴대폰) 성능 점수·LCP를 고치기 전(63점, 4.4초)과 같은 방법으로 다시 재서 적는다. 처음 바코드 버튼을 누를 때 짧게 "카메라 준비 중"이 보이고, 앱을 설치해 둔 경우(오프라인)에도 바코드 화면이 열린다(PWA precache에 새 조각이 들어감).
+- 맥락: 점검 성능 P1. 동적 `import()`가 0건이라 800kB 한 덩어리를 받아야 첫 화면이 그려진다(렌더 지연 3,977ms).
+- 선택지:
+
+  | 안 | 장점 | 단점 | 영향 범위 |
+  |---|---|---|---|
+  | A. `ScanSheet`만 `React.lazy` (추천) | 가장 큰 덩어리(약 375kB)를 한 곳만 고쳐 뺌 | 가족·설정 코드는 그대로 첫 번들 | `SearchScreen.tsx` 한 곳 + Suspense |
+  | B. A + 가족·설정·사용법·TV 성분 화면도 lazy | 첫 번들이 더 작아짐 | 탭을 처음 열 때마다 잠깐 기다림, 고칠 곳 5곳 | `App.tsx`, `SearchScreen.tsx` |
+
+  A로 하고 다시 잰 뒤에도 500kB를 넘으면 B를 묻는다.
+- 변경할 파일: `web/src/components/SearchScreen.tsx` — `ScanSheet`를 `lazy(() => import('./ScanSheet'))` + `Suspense`(대기 표시). 필요하면 `web/vite.config.ts`는 건드리지 않는다(기본 분할로 충분한지 먼저 본다)
+- 참조: 없음(이 저장소에 lazy 사례 없음)
+- 검증: typecheck, build(청크 크기 출력, 경고 유무, precache 목록에 새 조각). `npx lighthouse http://127.0.0.1:4181/ --port=<CDP> --form-factor=mobile`(점검과 같은 방법, **`localhost`가 아니라 127.0.0.1** — 4181 포트를 다른 앱이 ::1로 씀) 전·후 숫자. 헤드리스로 바코드 버튼 → 스캔 화면·카메라, 오프라인 흉내에서 설치본 바코드 화면.
+- 안 하는 것: 글꼴(CLS) 손보기, html5-qrcode 교체
+- 멈춤 조건: A 뒤에도 첫 JS가 500kB를 넘으면 B로 갈지 묻는다. 오프라인에서 바코드 화면이 안 열리면 멈춘다.
+
+### [ ] 85. README·web/README·CLAUDE.md를 지금 상태로
+- 목표: 새로 받은 사람이 README대로 하면 의약품·영양제 검색이 dev에서 돈다(식품안전나라 키 `VITE_FOODSAFETY_API_KEY` 발급을 필수로 안내). README의 상태("Week 0 빌드 시작 전"), 구성("Backend 없음", "Vercel"), 색 표("노랑 = DUR 병용주의", "초록" 줄)가 지금 코드와 맞는다(노랑 = 효능군 중복·성분 겹침, 앱은 초록을 내지 않음, Pages Functions·D1·KV). `web/README.md` 기능 목록·폴더 구조가 지금 상태. `CLAUDE.md:3`의 "초록" 제거, `:15` 예시 `InteractionResultCard.tsx` → `ResultSheet.tsx`, 검증 명령에 네트워크 없는 검사 스크립트(`node scripts/gate-search/check-*.mjs`, check-dur·자료 필요 2개 제외) 추가. `docs/api-key-guide.md:8`의 "식품안전나라 가입 안 해도 됨" 정정.
+- 맥락: 점검 문서 P1 2건 + 테스트 P1(검사 스크립트가 어디에도 연결 안 됨)의 문서 쪽. 배포해 다른 사람이 볼 때 혼란.
+- 변경할 파일: `README.md`, `web/README.md`, `CLAUDE.md`, `docs/api-key-guide.md`
+- 참조: `web/.env.example:17-19`(식품안전나라 키 설명은 이미 맞음), `web/src/lib/dur.ts:238`(노랑의 실제 의미), plan.md "현재 상태"
+- 검증: 문서에 적은 명령을 실제로 실행(검사 스크립트 목록은 하나씩 돌려 통과 확인), 적은 경로가 다 있는지 확인. 코드 변경 없음.
+- 안 하는 것: DESIGN.md 손보기(케어 카드·홈 구성·왼쪽 색띠 예외는 디자인 결정이라 따로), `npm run check` 스크립트 추가(테스트 P1의 코드 쪽, 따로)
+- 멈춤 조건: CLAUDE.md의 규칙(하지 말 것 등)을 바꿔야 할 것 같으면 묻는다.
+
 > **71~78: 시안 E 개편 (2026-11-28 승인 대기).** 아버님(60대, 폰 글자 크게) 사용에서 나온 문제: 약 이름·설명이 두세 줄로 꺾여 읽기 어렵고, 바코드가 흐리고 안 읽히고, 등록한 약은 상세를 못 본다. 디자인 시안 A~E 중 E(교차검증 반영안, KRDS 규칙 + NHS 건강 정보 표현)로 결정. 캔버스: https://claude.ai/artifact/Hsx8YfMiR9h63s94FAgMcX (보드 `E-Verified`).
 >
 > 순서: 기능(71 바코드 인식 → 72 못 찾음 안내 → 73 등록약 상세) → 글자 체계(74) → 화면(75 상세 → 76 내 약 → 77 검색 결과 → 78 홈). 기능이 먼저인 이유는 화면 개편 없이도 아버님이 바로 쓰는 문제라서. 상세를 화면 중 먼저 하는 이유는 73에서 내 약이 상세로 이어지기 때문. 작업마다 따로 검증한다. 브랜치는 `feat/redesign-e` 하나에서 작업별로 커밋하고, 71~73을 먼저 PR로 올린다.

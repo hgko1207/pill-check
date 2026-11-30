@@ -509,6 +509,8 @@ button.row:active, a.row:active { background: var(--pc-pressed); }
   line-height: 1.5;
 }
 .notice > svg { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+/* 안내 띠 안 "다시 찾기": 문장 아래 줄에 */
+.notice__retry { display: flex; margin-top: 10px; }
 .notice--error { background: var(--pc-danger-bg); color: var(--pc-danger-ink); }
 .notice--error > svg { color: var(--pc-danger); }
 .notice--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); }
