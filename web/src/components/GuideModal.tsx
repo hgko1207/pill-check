@@ -62,7 +62,7 @@ export function GuideModal({ open, onClose }: Props) {
               <span className="steps__eg">예: 비타민D, 칼슘제</span>
             </li>
             <li>
-              <b>약 궁합 보기</b>을 누르면 결과가 색으로 나와요.
+              <b>약 궁합 보기</b>를 누르면 결과가 색으로 나와요.
             </li>
           </ol>
           <ul className="legend">
@@ -79,7 +79,7 @@ export function GuideModal({ open, onClose }: Props) {
         <h2 className="group-label">더 드시지 않는 약</h2>
         <div className="group detail-box">
           <p className="detail-text">
-            <b>내 약</b> 탭에서 그 약 오른쪽의 <b>지우기</b>를 눌러요.
+            <b>내 약</b> 탭에서 그 약을 눌러 맨 아래 <b>내 약에서 빼기</b>를 눌러요.
           </p>
         </div>
 

@@ -48,7 +48,7 @@ export function friendlyError(e: unknown): string {
     return 'Google 로그인 화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.'
   }
   if (e instanceof MedicationLimitError) {
-    return `내 약은 ${MAX_MEDICATIONS}개까지 등록할 수 있어요. 더 드시지 않는 약을 지운 뒤 추가해 주세요.`
+    return `내 약은 ${MAX_MEDICATIONS}개까지 등록할 수 있어요. 더 드시지 않는 약을 뺀 뒤 추가해 주세요.`
   }
   if (e instanceof DuplicateMedicationError) {
     return '이미 내 약에 있어요.'

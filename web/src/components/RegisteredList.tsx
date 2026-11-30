@@ -160,7 +160,7 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
               검색 결과에서 <b>내 약에 등록</b>을 눌러요.
             </li>
             <li>
-              새 제품을 살 때 <b>약 궁합 보기</b>을 누르면 함께 먹어도 되는지 알려&nbsp;드려요.
+              새 제품을 살 때 <b>약 궁합 보기</b>를 누르면 함께 먹어도 되는지 알려&nbsp;드려요.
             </li>
           </ol>
         </div>
@@ -199,7 +199,7 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
         </div>
       ) : (
         <p className="group-note">
-          최대 {MAX_MEDICATIONS}개까지 등록할 수 있어요. 더 드시지 않는 약을 지우면 새로 추가할 수&nbsp;있어요.
+          최대 {MAX_MEDICATIONS}개까지 등록할 수 있어요. 더 드시지 않는 약을 빼면 새로 추가할 수&nbsp;있어요.
         </p>
       )}
     </>
