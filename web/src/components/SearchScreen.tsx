@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChevronRight,
   CircleAlert,
@@ -18,7 +18,7 @@ import { useDialog } from '../lib/dialog'
 import type { NedrugItem, InteractionResult, UnifiedSearchResult } from '../lib/types'
 import type { HealthFoodItem } from '../lib/healthfood-api'
 import type { RegisteredMedication } from '../lib/db'
-import { ScanSheet, type ScanOutcome } from './ScanSheet'
+import type { ScanOutcome } from './ScanSheet'
 import { splitMedName } from '../lib/med-name'
 import { TvIngredientSheet } from './TvIngredientSheet'
 import { ResultSheet } from './ResultSheet'
@@ -26,6 +26,10 @@ import { IngredientCard } from './IngredientCard'
 import { Disclaimer } from './Disclaimer'
 import { pairLabel } from './MedsDurNotice'
 import type { DetailTarget } from './DetailModal'
+
+// 바코드 화면은 버튼을 누를 때 받는다: 바코드 라이브러리(약 375kB)가 첫 화면을 늦췄다 (plan.md 84, Lighthouse LCP 4.4초)
+const loadScanSheet = () => import('./ScanSheet')
+const ScanSheet = lazy(() => loadScanSheet().then((m) => ({ default: m.ScanSheet })))
 
 interface Props {
   onMedicationsChanged?: () => void
@@ -367,6 +371,14 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
   const showHome = results === null && !loading
 
+  // 첫 화면이 그려진 뒤 한가할 때 바코드 화면을 미리 받아 둔다: 처음 누를 때 기다림을 줄인다 (첫 화면 속도에는 영향 없음)
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
+    const prefetch = () => void loadScanSheet().catch(() => {})
+    if (w.requestIdleCallback) w.requestIdleCallback(prefetch)
+    else window.setTimeout(prefetch, 3000)
+  }, [])
+
   /** 검색 결과 한 줄: 이름(크게) / 용량 / 성분, 영양제는 이름 / 제조. 누르면 상세, 아래 버튼 둘 */
   function renderResult(item: SearchResultWithRaw) {
     const isPending = showPending === item.id
@@ -609,7 +621,19 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       )}
 
       {scannerOpen && (
-        <ScanSheet onClose={() => setScannerOpen(false)} onScan={handleScan} onSearchByName={searchByNameFromScan} />
+        <Suspense
+          fallback={
+            <div className="sheet" role="dialog" aria-modal="true" aria-label="바코드로 찾기">
+              <div className="sheet__body">
+                <p className="loading-line" role="status">
+                  <span className="spinner" aria-hidden="true" /> 카메라를 준비하고 있어요
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <ScanSheet onClose={() => setScannerOpen(false)} onScan={handleScan} onSearchByName={searchByNameFromScan} />
+        </Suspense>
       )}
       {tvOpen && <TvIngredientSheet onClose={() => setTvOpen(false)} onPick={searchIngredient} />}
 
