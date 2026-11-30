@@ -128,6 +128,17 @@ interface FoodSafetyResponse<T> {
   }
 }
 
+/** 식품안전나라 응답 실패(시간 초과는 504로). 화면에서는 friendlyError가 "영양제 정보 서버가…"로 바꾼다 (plan.md 82) */
+export class FoodSafetyRequestError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'FoodSafetyRequestError'
+  }
+}
+
 export class FoodSafetyAuthError extends Error {
   constructor() {
     super('식품안전나라 인증키가 유효하지 않습니다. 키 또는 서비스 ID를 확인하세요.')
@@ -177,12 +188,12 @@ async function fetchServicePage<T>(
   try {
     res = await fetchWithTimeout(url)
   } catch (e) {
-    // 브라우저마다 다른 중단 문구 대신 'timeout'으로 맞춰 friendlyError가 "응답이 늦어요"로 바꾸게 한다
-    if (isTimeoutError(e)) throw new Error('식품안전나라 응답 timeout')
+    // 브라우저마다 다른 중단 문구 대신 504로 맞춘다 (중계 함수의 시간 초과와 같은 뜻)
+    if (isTimeoutError(e)) throw new FoodSafetyRequestError(504, '식품안전나라 응답 시간 초과')
     throw e
   }
   if (!res.ok) {
-    throw new Error(`식품안전나라 API 응답 오류 (${res.status})`)
+    throw new FoodSafetyRequestError(res.status, `식품안전나라 API 응답 오류 (${res.status})`)
   }
 
   const text = await res.text()
