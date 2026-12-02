@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ChevronLeft, CircleAlert, Clock, ExternalLink, HeartPulse, TriangleAlert } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Clock, ExternalLink, HeartPulse, TriangleAlert } from 'lucide-react'
 import type { NedrugItem } from '../lib/types'
+import type { RegisteredMedication } from '../lib/db'
 import { IngredientCheck } from './IngredientCheck'
 import {
   doseLines,
@@ -15,6 +16,7 @@ import {
   paragraphToReadable,
   paragraphToNodes,
   docLines,
+  docHasTable,
   plainLines,
   leadLines,
   findDontArticle,
@@ -24,17 +26,44 @@ import {
   type DocNode,
 } from '../lib/xmlDoc'
 import { useBackClose } from '../lib/back-close'
+import { splitMedName } from '../lib/med-name'
 
-/** 검색 결과에서 연 상세의 아래 버튼. 누르면 상세를 닫고 검색 화면의 같은 동작을 한다 */
+/** 상세의 버튼. 검색 결과에서 열면 아래 고정 버튼(약 궁합 보기·등록), 내 약에서 열면 맨 아래 빼기 버튼 */
 export interface DetailActions {
-  onCheck: () => void
+  /** 누르면 상세를 닫고 검색 화면의 같은 동작을 한다 */
+  onCheck?: () => void
   /** 이미 등록한 제품이면 없음 */
   onRegister?: () => void
+  /** 내 약에서 빼기. 확인 창과 상세 닫기는 부르는 쪽이 한다 */
+  onRemove?: () => void
+}
+
+/**
+ * 내 약에서 연 상세를 식약처에서 다시 불러오는 동안, 또는 불러오지 못했을 때 저장된 내용만 보여 준다 (plan.md 73).
+ * error가 있으면 다시 시도할 수 있고, 없으면(자료에서 못 찾음) 다시 시도 버튼을 숨긴다
+ */
+export interface SavedMedTarget {
+  kind: 'saved'
+  med: RegisteredMedication
+  loading: boolean
+  error?: string
+  onRetry?: () => void
+  actions?: DetailActions
+  cautions?: DetailCaution[]
+}
+
+/** 내 약에서 연 상세 맨 위 주의 카드: 이 약과 부딪치는 다른 내 약 (내 약끼리 대조 결과) */
+export interface DetailCaution {
+  severity: 'danger' | 'warn'
+  otherName: string
+  /** 같은 종류(효능군)면 그 이름 */
+  group?: string
 }
 
 export type DetailTarget =
-  | { kind: 'drug'; raw: NedrugItem; actions?: DetailActions }
-  | { kind: 'healthfood'; raw: HealthFoodItem; actions?: DetailActions }
+  | { kind: 'drug'; raw: NedrugItem; actions?: DetailActions; cautions?: DetailCaution[] }
+  | { kind: 'healthfood'; raw: HealthFoodItem; actions?: DetailActions; cautions?: DetailCaution[] }
+  | SavedMedTarget
   | null
 
 interface Props {
@@ -60,20 +89,33 @@ export function DetailModal({ target, onClose }: Props) {
 
   if (!target) return null
   const actions = target.actions
+  // 아래 고정 버튼은 검색 결과에서 열었을 때만 (빼기 버튼은 실수로 누르지 않게 본문 맨 아래에 둔다)
+  const hasBar = !!(actions?.onCheck || actions?.onRegister)
+  const isDrug = target.kind === 'saved' ? target.med.kind === 'drug' : target.kind === 'drug'
 
   return (
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-      <div className={actions ? 'sheet__body sheet__body--with-actions' : 'sheet__body'}>
+      <div className={hasBar ? 'sheet__body sheet__body--with-actions' : 'sheet__body'}>
         <div className="topbar">
-          <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
+          <button type="button" className="topbar__back" onClick={onClose}>
             <ChevronLeft aria-hidden="true" />
+            뒤로
           </button>
-          <p className="topbar__title">{target.kind === 'drug' ? '의약품' : '영양제'}</p>
+          <p className="topbar__title">{isDrug ? '의약품' : '영양제'}</p>
         </div>
         {target.kind === 'drug' ? (
-          <DrugDetail item={target.raw} />
+          <DrugDetail item={target.raw} cautions={target.cautions} />
+        ) : target.kind === 'healthfood' ? (
+          <HealthFoodDetail item={target.raw} cautions={target.cautions} />
         ) : (
-          <HealthFoodDetail item={target.raw} />
+          <SavedMedDetail target={target} />
+        )}
+        {actions?.onRemove && (
+          <div className="block-actions">
+            <button type="button" className="btn btn--danger-outline" onClick={actions.onRemove}>
+              이제 안 먹어요 (내 약에서 빼기)
+            </button>
+          </div>
         )}
         <p className="fineprint">
           식품의약품안전처 공개 자료로 만든 참고용 정보예요. 진료가 아니며 약사나 의사 상담을
@@ -81,7 +123,7 @@ export function DetailModal({ target, onClose }: Props) {
         </p>
       </div>
 
-      {actions && (
+      {hasBar && actions && (
         <div className="action-bar">
           <div className="action-bar__inner">
             {actions.onRegister && (
@@ -96,16 +138,18 @@ export function DetailModal({ target, onClose }: Props) {
                 내 약에 등록
               </button>
             )}
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={() => {
-                onClose()
-                actions.onCheck()
-              }}
-            >
-              약 궁합 보기
-            </button>
+            {actions.onCheck && (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  onClose()
+                  actions.onCheck?.()
+                }}
+              >
+                약 궁합 보기
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -113,16 +157,63 @@ export function DetailModal({ target, onClose }: Props) {
   )
 }
 
+/* ──────────────── 내 약: 불러오는 중·저장된 내용 ──────────────── */
+
+function SavedMedDetail({ target }: { target: SavedMedTarget }) {
+  const { med, loading, error, onRetry } = target
+  return (
+    <article>
+      {med.kind === 'drug' ? (
+        <DrugHead fullName={med.itemName} fallbackIngredient={med.mainIngredient} kindLabel="의약품" />
+      ) : (
+        <HealthFoodHead name={med.itemName} maker={med.manufacturer} />
+      )}
+      <CautionCard cautions={target.cautions} />
+
+      {loading ? (
+        <p className="loading-line" role="status">
+          <span className="spinner" aria-hidden="true" /> 식약처에서 자세한 정보를 불러오고 있어요
+        </p>
+      ) : (
+        <>
+          <div className="notice notice--warn" role="alert">
+            <TriangleAlert aria-hidden="true" />
+            <span>
+              {error
+                ? `${error} 지금은 등록할 때 저장한 내용만 보여 드려요.`
+                : '식약처 자료에서 이 제품을 다시 찾지 못했어요. 등록할 때 저장한 내용만 보여 드려요.'}
+            </span>
+          </div>
+          {error && onRetry && (
+            <div className="block-actions">
+              <button type="button" className="btn btn--secondary" onClick={onRetry}>
+                다시 불러오기
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      {med.kind === 'healthfood' && med.mainIngredient && (
+        <DetailSection heading="원료">
+          <p className="detail-text">{med.mainIngredient}</p>
+        </DetailSection>
+      )}
+    </article>
+  )
+}
+
 /* ──────────────── 의약품 상세 ──────────────── */
 
-function DrugDetail({ item }: { item: NedrugItem }) {
+function DrugDetail({ item, cautions }: { item: NedrugItem; cautions?: DetailCaution[] }) {
+  const [fullOpen, setFullOpen] = useState(false)
   const cancelled = !!item.CANCEL_DATE
   const ee = parseDoc(item.EE_DOC_DATA)
   const ud = parseDoc(item.UD_DOC_DATA)
   const nb = parseDoc(item.NB_DOC_DATA)
-  const mainIngr = item.MAIN_ITEM_INGR ? cleanIngrCode(item.MAIN_ITEM_INGR) : null
 
   const meta: [string, string][] = []
+  if (item.ENTP_NAME) meta.push(['제조사', item.ENTP_NAME])
   if (item.CHART) meta.push(['모양과 색', paragraphToReadable(item.CHART)])
   if (item.STORAGE_METHOD) meta.push(['보관', paragraphToReadable(item.STORAGE_METHOD)])
   if (item.VALID_TERM) meta.push(['유효기간', paragraphToReadable(item.VALID_TERM)])
@@ -132,25 +223,17 @@ function DrugDetail({ item }: { item: NedrugItem }) {
 
   return (
     <article>
-      <header className="detail-head">
-        <h1 id="detail-title" className="detail-head__title">
-          {item.ITEM_NAME ?? '(이름 없음)'}
-        </h1>
-        <p className="detail-head__sub">
-          {item.ETC_OTC_CODE ?? '의약품'}
-          {item.ENTP_NAME && (
-            <>
-              <br />
-              제조사 {item.ENTP_NAME}
-            </>
-          )}
-        </p>
+      <DrugHead
+        fullName={item.ITEM_NAME ?? '(이름 없음)'}
+        fallbackIngredient={item.MAIN_ITEM_INGR}
+        kindLabel={item.ETC_OTC_CODE ?? '의약품'}
+      >
         {cancelled && (
           <p className="detail-head__alert">
             <span className="status status--danger">시판 중단 {formatDate(item.CANCEL_DATE)}</span>
           </p>
         )}
-      </header>
+      </DrugHead>
 
       {cancelled && (
         <div className="notice notice--error" role="alert">
@@ -162,32 +245,27 @@ function DrugDetail({ item }: { item: NedrugItem }) {
         </div>
       )}
 
+      <CautionCard cautions={cautions} />
+
       <Glance
         rows={[
           { kind: 'use', ...leadLines(docLines(ee)) },
-          { kind: 'how', ...leadLines(docLines(ud)) },
+          {
+            kind: 'how',
+            ...leadLines(docLines(ud)),
+            note: docHasTable(ud) ? "나이·몸무게별 용량표는 아래 '식약처 원문 전체 보기'에 있어요." : undefined,
+          },
         ]}
         dont={findDontArticle(nb)}
       />
 
-      {mainIngr && (
-        <DetailSection heading="주성분">
-          <p className="detail-text">{mainIngr}</p>
-        </DetailSection>
-      )}
-
-      {(ee || ud || nb) && <h2 className="group-label">식약처 원문 전체</h2>}
-      <div className="folds">
-        <DocBlock heading="어디에 먹나요" doc={ee} />
-        <DocBlock heading="어떻게 먹나요" doc={ud} />
-        <DocBlock heading="주의할 점" doc={nb} />
-      </div>
+      {(ee || ud || nb) && <FullTextLink onOpen={() => setFullOpen(true)} />}
 
       {(meta.length > 0 || item.INGR_NAME) && (
         <>
           <h2 className="group-label">더 알아보기</h2>
           <div className="folds">
-            <FoldSection heading="모양, 보관 방법, 전체 성분">
+            <FoldSection heading="제조사, 모양, 보관 방법, 전체 성분">
               {meta.length > 0 && <MetaList items={meta} />}
               {item.INGR_NAME && (
                 <>
@@ -199,13 +277,153 @@ function DrugDetail({ item }: { item: NedrugItem }) {
           </div>
         </>
       )}
+
+      {fullOpen && (
+        <FullTextSheet onClose={() => setFullOpen(false)}>
+          <DocBlock heading="어디에 먹나요" doc={ee} />
+          <DocBlock heading="어떻게 먹나요" doc={ud} />
+          <DocBlock heading="주의할 점" doc={nb} />
+        </FullTextSheet>
+      )}
     </article>
+  )
+}
+
+/**
+ * 의약품 제목: 이름은 크게, 용량은 그 아래, 성분·구분은 작게 (시안 E). 허가 이름 글자는 그대로 두고 자리만 나눈다.
+ * 이름 괄호에 성분이 없으면(예: "낙센에스정500/20밀리그램") 식약처 주성분 칸을 쓴다
+ */
+function DrugHead({
+  fullName,
+  fallbackIngredient,
+  kindLabel,
+  children,
+}: {
+  fullName: string
+  fallbackIngredient?: string
+  kindLabel: string
+  children?: React.ReactNode
+}) {
+  const parts = splitMedName(fullName)
+  const ingredient = parts.ingredient ?? (fallbackIngredient ? cleanIngrCode(fallbackIngredient) : undefined)
+  const sub = [ingredient, kindLabel, ...parts.notes].filter(Boolean).join(' · ')
+  return (
+    <header className="detail-head">
+      <h1 id="detail-title" className="detail-head__title">
+        {parts.name}
+        {parts.dose && <span className="detail-head__dose">{parts.dose}</span>}
+      </h1>
+      <p className="detail-head__sub">{sub}</p>
+      {children}
+    </header>
+  )
+}
+
+function HealthFoodHead({ name, shape, maker }: { name: string; shape?: string; maker?: string }) {
+  const sub = [shape ? `영양제 (${shape})` : '영양제', maker && `제조 ${maker}`].filter(Boolean).join(' · ')
+  return (
+    <header className="detail-head">
+      <h1 id="detail-title" className="detail-head__title">
+        {name}
+      </h1>
+      <p className="detail-head__sub">{sub}</p>
+    </header>
+  )
+}
+
+/**
+ * 내 약끼리 부딪치는 짝 (NHS 케어 카드 방식: 색 + 무엇을 하라는 안내). 짝이 없으면 아무것도 안 보인다 —
+ * "괜찮다"고 단정하지 않는다
+ */
+function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
+  if (!cautions || cautions.length === 0) return null
+  const danger = cautions.filter((c) => c.severity === 'danger')
+  const warn = cautions.filter((c) => c.severity === 'warn')
+  return (
+    <>
+      {danger.length > 0 && (
+        <div className="care-card care-card--danger" role="note">
+          <p className="care-card__title">
+            <CircleAlert aria-hidden="true" />
+            함께 드시면 안 되는 내 약이 있어요
+          </p>
+          <ul className="care-card__list">
+            {danger.map((c) => (
+              <li key={c.otherName}>
+                <b>{shortName(c.otherName)}</b>
+              </li>
+            ))}
+          </ul>
+          <p className="care-card__next">식약처 병용금기 자료 기준이에요. 드시기 전에 의사나 약사에게 물어보세요.</p>
+        </div>
+      )}
+      {warn.length > 0 && (
+        <div className="care-card care-card--warn" role="note">
+          <p className="care-card__title">
+            <TriangleAlert aria-hidden="true" />
+            같은 종류의 내 약이 있어요
+          </p>
+          <ul className="care-card__list">
+            {warn.map((c) => (
+              <li key={c.otherName}>
+                <b>{shortName(c.otherName)}</b>
+                {c.group && ` (${c.group})`}
+              </li>
+            ))}
+          </ul>
+          <p className="care-card__next">함께 드셔도 되는지 약사에게 물어보세요.</p>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** 주의 카드의 짝 이름: 성분 괄호를 빼고 이름과 용량만 ("써스펜8시간이알서방정 650밀리그램") */
+function shortName(full: string): string {
+  const p = splitMedName(full)
+  return p.dose ? `${p.name} ${p.dose}` : p.name
+}
+
+/** 원문 전체는 접지 않고 따로 여는 화면으로 (시안 E: 꼭 볼 내용은 펼쳐 두고, 긴 원문만 분리) */
+function FullTextLink({ onOpen }: { onOpen: () => void }) {
+  return (
+    <div className="group full-link">
+      <button type="button" className="row" onClick={onOpen}>
+        <span className="row__body row__title row__title--link">식약처 원문 전체 보기</span>
+        <ChevronRight className="row__chev" aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+/** 식약처 원문 전체: 상세 위에 덮는 화면. 모든 항목을 펼친 채로 보여 준다 */
+function FullTextSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  useBackClose(true, onClose)
+  return (
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="full-text-title">
+      <div className="sheet__body">
+        <div className="topbar">
+          <button type="button" className="topbar__back" onClick={onClose}>
+            <ChevronLeft aria-hidden="true" />
+            뒤로
+          </button>
+        </div>
+        <header className="detail-head">
+          <h1 id="full-text-title" className="detail-head__title">
+            식약처 원문 전체
+          </h1>
+          <p className="detail-head__sub">식약처 허가 자료를 고치지 않고 그대로 옮겼어요.</p>
+        </header>
+        {children}
+      </div>
+    </div>
   )
 }
 
 /* ──────────────── 영양제 상세 ──────────────── */
 
-function HealthFoodDetail({ item }: { item: HealthFoodItem }) {
+function HealthFoodDetail({ item, cautions }: { item: HealthFoodItem; cautions?: DetailCaution[] }) {
+  const [fullOpen, setFullOpen] = useState(false)
   const rawmtrl = [item.RAWMTRL_NM, item.ETC_RAWMTRL_NM, item.INDIV_RAWMTRL_NM]
     .filter(Boolean)
     .map((v) => paragraphToReadable(v as string))
@@ -222,28 +440,16 @@ function HealthFoodDetail({ item }: { item: HealthFoodItem }) {
 
   return (
     <article>
-      <header className="detail-head">
-        <h1 id="detail-title" className="detail-head__title">
-          {item.PRDLST_NM ?? '(이름 없음)'}
-        </h1>
-        <p className="detail-head__sub">
-          {item.PRDT_SHAP_CD_NM ? `영양제 (${item.PRDT_SHAP_CD_NM})` : '영양제'}
-          {item.BSSH_NM && (
-            <>
-              <br />
-              제조 {item.BSSH_NM}
-            </>
-          )}
-        </p>
-      </header>
+      <HealthFoodHead name={item.PRDLST_NM ?? '(이름 없음)'} shape={item.PRDT_SHAP_CD_NM} maker={item.BSSH_NM} />
 
       <RecallNotice item={item} />
+      <CautionCard cautions={cautions} />
 
       <Glance
         rows={[
           { kind: 'helps', ...leadLines(plainLines(item.PRIMARY_FNCLTY)) },
           { kind: 'how', ...leadLines(plainLines(item.NTK_MTHD)) },
-          { kind: 'caution', ...leadLines(plainLines(item.IFTKN_ATNT_MATR_CN), 0) },
+          { kind: 'caution', ...leadLines(plainLines(item.IFTKN_ATNT_MATR_CN)) },
         ]}
       />
 
@@ -272,30 +478,8 @@ function HealthFoodDetail({ item }: { item: HealthFoodItem }) {
       )}
 
       {(item.PRIMARY_FNCLTY || item.NTK_MTHD || item.IFTKN_ATNT_MATR_CN || rawmtrl) && (
-        <h2 className="group-label">식약처 원문 전체</h2>
+        <FullTextLink onOpen={() => setFullOpen(true)} />
       )}
-      <div className="folds">
-        {item.PRIMARY_FNCLTY && (
-          <FoldSection heading="어디에 도움이 되나요">
-            <Lines lines={plainLines(item.PRIMARY_FNCLTY)} />
-          </FoldSection>
-        )}
-        {item.NTK_MTHD && (
-          <FoldSection heading="먹는 방법">
-            <Lines lines={plainLines(item.NTK_MTHD)} />
-          </FoldSection>
-        )}
-        {item.IFTKN_ATNT_MATR_CN && (
-          <FoldSection heading="주의할 점">
-            <Lines lines={plainLines(item.IFTKN_ATNT_MATR_CN)} />
-          </FoldSection>
-        )}
-        {rawmtrl && (
-          <FoldSection heading="들어간 재료">
-            <p className="detail-text">{rawmtrl}</p>
-          </FoldSection>
-        )}
-      </div>
 
       <h2 className="group-label">TV에서 들은 성분</h2>
       <div className="folds">
@@ -338,6 +522,31 @@ function HealthFoodDetail({ item }: { item: HealthFoodItem }) {
             </FoldSection>
           </div>
         </>
+      )}
+
+      {fullOpen && (
+        <FullTextSheet onClose={() => setFullOpen(false)}>
+          {item.PRIMARY_FNCLTY && (
+            <DetailSection heading="어디에 도움이 되나요">
+              <Lines lines={plainLines(item.PRIMARY_FNCLTY)} />
+            </DetailSection>
+          )}
+          {item.NTK_MTHD && (
+            <DetailSection heading="먹는 방법">
+              <Lines lines={plainLines(item.NTK_MTHD)} />
+            </DetailSection>
+          )}
+          {item.IFTKN_ATNT_MATR_CN && (
+            <DetailSection heading="주의할 점">
+              <Lines lines={plainLines(item.IFTKN_ATNT_MATR_CN)} />
+            </DetailSection>
+          )}
+          {rawmtrl && (
+            <DetailSection heading="들어간 재료">
+              <p className="detail-text">{rawmtrl}</p>
+            </DetailSection>
+          )}
+        </FullTextSheet>
       )}
     </article>
   )
@@ -413,7 +622,7 @@ function Lines({ lines }: { lines: string[] }) {
   )
 }
 
-const DONT_HEAD = 5 // 빨간 상자에 바로 보이는 줄 수. 나머지는 "더 보기"로
+const DONT_HEAD = 5 // 빨간 상자에 보이는 줄 수. 나머지는 원문 전체 화면에서 (접지 않는다)
 
 /** 한눈에 보기 칸: 묻는 말 제목과 아이콘. 제목은 우리 말이고, 아래 글은 식약처 원문 그대로다 */
 const GLANCE_ROW = {
@@ -444,47 +653,42 @@ function GlanceLine({ line, mark }: { line: string; mark: boolean }) {
 }
 
 /**
- * 한눈에 보기: 식약처 원문 앞부분을 줄 단위로 그대로 옮긴다(지어내지 않는다).
- * "…하지 말 것" 항목은 빨간 상자로 따로 보인다.
+ * 한눈에 보기: 식약처 원문 앞부분을 줄 단위로 그대로 옮긴다(지어내지 않는다). 접지 않는다.
+ * 순서는 시안 E: 어디에 먹나 → "…하지 말 것"(빨간 상자) → 나머지(먹는 법 등).
  */
 function Glance({
   rows,
   dont,
 }: {
-  rows: { kind: GlanceKind; lines: string[]; more: boolean }[]
+  rows: { kind: GlanceKind; lines: string[]; more: boolean; note?: string }[]
   dont?: { title: string; items: string[] } | null
 }) {
-  const shown = rows.filter((r) => r.lines.length > 0)
+  const shown = rows.filter((r) => r.lines.length > 0 || r.note)
   if (shown.length === 0 && !dont) return null
   const head = dont?.items.slice(0, DONT_HEAD) ?? []
-  const rest = dont?.items.slice(DONT_HEAD) ?? []
+  const restCount = (dont?.items.length ?? 0) - head.length
+  const [first, ...others] = shown
+  const card = (r: (typeof shown)[number]) => {
+    const { title, Icon, tone } = GLANCE_ROW[r.kind]
+    return (
+      <div key={r.kind} className="group detail-box glance">
+        <h3 className="glance__head">
+          <span className={`glance__icon${tone}`} aria-hidden="true">
+            <Icon />
+          </span>
+          {title}
+        </h3>
+        {r.lines.map((line, i) => (
+          <GlanceLine key={i} line={line} mark={r.kind === 'how'} />
+        ))}
+        {r.note && <p className="glance__tip">{r.note}</p>}
+      </div>
+    )
+  }
   return (
-    <section>
+    <section className="glance-list">
       <h2 className="group-label">한눈에 보기</h2>
-      {shown.length > 0 && (
-        <div className="group detail-box glance">
-          {shown.map((r) => {
-            const { title, Icon, tone } = GLANCE_ROW[r.kind]
-            return (
-              <div key={r.kind} className="glance__row">
-                <h3 className="glance__head">
-                  <span className={`glance__icon${tone}`} aria-hidden="true">
-                    <Icon />
-                  </span>
-                  {title}
-                </h3>
-                {r.lines.map((line, i) => (
-                  <GlanceLine key={i} line={line} mark={r.kind === 'how'} />
-                ))}
-              </div>
-            )
-          })}
-          <p className="glance__note">
-            식약처 원문{shown.some((r) => r.more) ? '의 앞부분' : ''}을 그대로 옮겼어요. 전체는 아래 원문에서 볼
-            수&nbsp;있어요.
-          </p>
-        </div>
-      )}
+      {first && card(first)}
       {dont && (
         <div className="dont-box">
           <p className="dont-box__title">
@@ -498,17 +702,18 @@ function Glance({
               ))}
             </ul>
           )}
-          {rest.length > 0 && (
-            <details className="disclosure dont-box__more">
-              <summary className="disclosure__summary">나머지 {rest.length}줄 더 보기</summary>
-              <ul className="dont-box__list">
-                {rest.map((line, i) => (
-                  <li key={i}>{line}</li>
-                ))}
-              </ul>
-            </details>
+          {restCount > 0 && (
+            <p className="dont-box__rest">
+              나머지 {restCount}가지는 아래 '식약처 원문 전체 보기'의 주의할 점에&nbsp;있어요.
+            </p>
           )}
         </div>
+      )}
+      {others.map(card)}
+      {shown.length > 0 && (
+        <p className="group-note">
+          식약처 원문{shown.some((r) => r.more) ? '의 앞부분' : ''}을 그대로 옮겼어요.
+        </p>
       )}
     </section>
   )
@@ -527,13 +732,14 @@ function MetaList({ items }: { items: [string, string][] }) {
   )
 }
 
+/** 원문 한 항목. 원문 전체 화면에서 펼친 채로 보인다 */
 function DocBlock({ heading, doc }: { heading: string; doc: ParsedDoc | null }) {
   if (!doc) return null
   if (doc.rawFallback) {
     return (
-      <FoldSection heading={heading}>
+      <DetailSection heading={heading}>
         <DocNodes nodes={paragraphToNodes(doc.rawFallback)} />
-      </FoldSection>
+      </DetailSection>
     )
   }
   if (doc.sections.length === 0) return null
@@ -544,7 +750,7 @@ function DocBlock({ heading, doc }: { heading: string; doc: ParsedDoc | null }) 
   if (allEmpty) return null
 
   return (
-    <FoldSection heading={heading}>
+    <DetailSection heading={heading}>
       {doc.sections.map((section, si) => (
         <div key={si} className="doc-section">
           {section.title && <h3 className="detail-subhead">{section.title}</h3>}
@@ -558,7 +764,7 @@ function DocBlock({ heading, doc }: { heading: string; doc: ParsedDoc | null }) 
           ))}
         </div>
       ))}
-    </FoldSection>
+    </DetailSection>
   )
 }
 
@@ -581,20 +787,22 @@ function DocNodes({ nodes }: { nodes: DocNode[] }) {
 
 function DocTable({ rows }: { rows: string[][] }) {
   if (rows.length === 0) return null
-  // 첫 행을 머리로 본다 (간단 추정)
-  const [header, ...body] = rows
+  // 첫 행을 머리로 본다 (간단 추정). 한 줄뿐인 표는 머리 없이 본문으로 (머리는 줄바꿈을 안 해 옆으로 잘렸다)
+  const [header, ...body] = rows.length > 1 ? rows : [[], ...rows]
   return (
     <div className="doc-table-wrap">
       <table className="doc-table">
-        <thead>
-          <tr>
-            {header.map((cell, ci) => (
-              <th key={ci} scope="col">
-                {cell}
-              </th>
-            ))}
-          </tr>
-        </thead>
+        {header.length > 0 && (
+          <thead>
+            <tr>
+              {header.map((cell, ci) => (
+                <th key={ci} scope="col">
+                  {cell}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
         <tbody>
           {body.map((row, ri) => (
             <tr key={ri}>

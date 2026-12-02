@@ -48,7 +48,8 @@
   --pc-placeholder: #75685C; /* 흰 바탕 5.40:1, surface-2 4.84:1 */
   --pc-border: #EAE2D5;
   --pc-divider: #F1EBE2;
-  --pc-chevron: #BCB1A3;
+  --pc-input-border: #8A7E70; /* 입력칸 테두리 3:1 이상 (WCAG 1.4.11) */
+  --pc-chevron: #8A7E70; /* 흰 바탕 3.96:1, 바탕색 3.62:1 (WCAG 1.4.11 그래픽 3:1) */
   --pc-mark-bg: #FFE68A; /* 형광펜. 글자 대비 13:1 */
 
   --pc-primary: #4A4FD0;
@@ -97,7 +98,8 @@ html[data-theme='dark'] {
   --pc-placeholder: #A0958A; /* surface 5.40:1, surface-2 4.85:1 */
   --pc-border: #3A3530;
   --pc-divider: #312D28;
-  --pc-chevron: #6B635A;
+  --pc-input-border: #8F857A;
+  --pc-chevron: #8F857A; /* 다크 표면 4.37:1 */
   --pc-mark-bg: #5A4914; /* 형광펜. 글자 대비 7.8:1 */
   --pc-peach: #FFB98A;
   --pc-peach-bg: #3E2A1C;
@@ -270,16 +272,21 @@ input { caret-color: var(--pc-primary); }
   background: var(--pc-bg);
 }
 .topbar__back {
-  width: 56px;
+  min-width: 56px;
   height: 56px;
+  padding: 0 14px 0 6px;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   border: 0;
   border-radius: var(--pc-radius-pill);
   background: none;
-  color: var(--pc-text);
+  color: var(--pc-primary-deep);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  white-space: nowrap;
 }
 .topbar__back:active { background: var(--pc-pressed); }
 .topbar__back svg { width: 28px; height: 28px; }
@@ -368,6 +375,9 @@ input { caret-color: var(--pc-primary); }
 .btn--plain:active { background: var(--pc-pressed); }
 .btn--danger { background: var(--pc-danger); color: #fff; }
 html[data-theme='dark'] .btn--danger { color: #2A0A10; }
+/* 되돌리기 어려운 동작(내 약에서 빼기): 빨간 테두리. 꽉 찬 빨강보다 덜 눈에 띄어 실수로 누르기 어렵다 */
+.btn--danger-outline { background: var(--pc-surface); color: var(--pc-danger-ink); border: 2px solid var(--pc-danger); }
+.btn--danger-outline:active { background: var(--pc-danger-bg); }
 .btn--small {
   min-height: var(--pc-button-min-h);
   width: auto;
@@ -385,8 +395,7 @@ html[data-theme='dark'] .btn--danger { color: #2A0A10; }
   padding: 0 16px;
   border-radius: var(--pc-radius-m);
   background: var(--pc-surface);
-  border: 2px solid transparent;
-  box-shadow: var(--pc-card-shadow);
+  border: 2px solid var(--pc-input-border);
   transition: border-color var(--pc-duration-quick) var(--pc-ease-standard);
 }
 .field:focus-within { border-color: var(--pc-primary); }
@@ -500,6 +509,8 @@ button.row:active, a.row:active { background: var(--pc-pressed); }
   line-height: 1.5;
 }
 .notice > svg { width: 22px; height: 22px; flex: none; margin-top: 1px; }
+/* 안내 띠 안 "다시 찾기": 문장 아래 줄에 */
+.notice__retry { display: flex; margin-top: 10px; }
 .notice--error { background: var(--pc-danger-bg); color: var(--pc-danger-ink); }
 .notice--error > svg { color: var(--pc-danger); }
 .notice--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); }
@@ -578,92 +589,37 @@ button.row:active, a.row:active { background: var(--pc-pressed); }
 /* ────────── 확인 탭 ────────── */
 
 /* 홈 첫 줄: 내 약 요약 (누르면 내 약 탭) */
-.hello-card {
-  width: calc(100% - 2 * var(--pc-gutter));
-  margin: 8px var(--pc-gutter) 0;
-  padding: 16px 14px 16px 16px;
-  min-height: var(--pc-row-min-h);
-  border: 0;
-  border-radius: var(--pc-radius-l);
-  background: var(--pc-surface);
-  box-shadow: var(--pc-card-shadow);
-  color: var(--pc-text);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-}
-.hello-card:active { background: var(--pc-pressed); }
-.hello-card__icon {
-  flex: none;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--pc-primary-soft);
-  color: var(--pc-primary);
-}
-html[data-theme='dark'] .hello-card__icon { color: var(--pc-primary-deep); }
-.hello-card__icon svg { width: 26px; height: 26px; }
-.hello-card__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.hello-card__title { font-size: var(--fs-body); font-weight: 700; line-height: 1.4; }
-.hello-card__sub { font-size: var(--fs-sub); line-height: 1.45; color: var(--pc-text-muted); }
-
 .search-form {
   margin: 16px var(--pc-gutter) 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+.field-label { margin: 0 4px -2px; font-size: var(--fs-body); font-weight: 700; }
 .search-form__submit { animation: rise-in var(--pc-duration-standard) var(--pc-ease-out); }
-
-.quick {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 12px var(--pc-gutter) 0;
-}
-.quick__tile {
-  min-height: 116px;
-  padding: 18px;
-  border: 0;
-  border-radius: var(--pc-radius-l);
-  background: var(--pc-surface);
-  color: var(--pc-text);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  box-shadow: var(--pc-card-shadow);
-  transition: background var(--pc-duration-quick) var(--pc-ease-standard);
-}
-.quick__tile:active { background: var(--pc-pressed); }
-.quick__icon {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--pc-primary-soft);
-  color: var(--pc-primary);
-}
-html[data-theme='dark'] .quick__icon { color: var(--pc-primary-deep); }
-.quick__tile + .quick__tile .quick__icon { background: var(--pc-peach-bg); color: var(--pc-peach); }
-.quick__icon svg { width: 26px; height: 26px; }
-.quick__label { font-size: var(--fs-body); font-weight: 700; line-height: 1.35; }
 
 /* 바코드·TV 성분 덮는 화면 */
 .scan-sheet__camera { margin-top: 16px; padding: 12px; }
-.scan-sheet__retry { margin: 12px var(--pc-gutter) 0; }
-.scan-sheet__retry .btn { width: 100%; }
-.scan-sheet__note { margin: 16px var(--pc-pad) 0; font-size: var(--fs-sub); line-height: 1.5; color: var(--pc-text-muted); }
+/* 카메라 칸: 안의 영상은 3배 폭으로 배치하고 줄여 보인다(BarcodeScanner.tsx LAYOUT_SCALE). 너무 길면 아래를 자른다 */
+.barcode-frame {
+  width: 100%;
+  max-width: 480px;
+  min-height: 200px;
+  max-height: 60vh;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: var(--pc-radius-s);
+  background: var(--pc-pressed);
+}
+.scan-sheet__actions { margin: 16px var(--pc-gutter) 0; display: flex; flex-direction: column; gap: 12px; }
+/* 다시 찍기·숫자 넣기: 나란히, 글자가 커져 좁으면 위아래로 */
+.scan-sheet__pair { display: flex; flex-wrap: wrap; gap: 12px; }
+.scan-sheet__pair .btn { flex: 1 1 140px; }
+.scan-sheet__code { margin: 0; padding: 0 calc(var(--pc-pad) - var(--pc-gutter)); font-size: var(--fs-sub); color: var(--pc-text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scan-sheet__error { margin: 0; padding: 0 calc(var(--pc-pad) - var(--pc-gutter)); font-size: var(--fs-body); line-height: 1.5; color: var(--pc-danger-ink); }
+.scan-sheet__looking { margin: 24px var(--pc-pad) 0; font-size: var(--fs-body); color: var(--pc-text-muted); }
+.detail-head__title:focus { outline: none; }
+.detail-head__title:focus-visible { outline: 2px solid var(--pc-primary); outline-offset: 4px; }
 .tv-sheet__chips { margin-top: 16px; padding: 16px; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -787,12 +743,6 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.glance__note {
-  margin: 16px 0 0;
-  font-size: var(--fs-small);
-  line-height: 1.55;
-  color: var(--pc-text-subtle);
-}
 
 /* 상세: "…하지 말 것" 빨간 상자 */
 .dont-box {
@@ -821,8 +771,12 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
   line-height: 1.6;
 }
 .dont-box__list li + li { margin-top: 6px; }
-.dont-box__more { margin-top: 4px; }
-.dont-box__more .disclosure__summary::after { border-color: currentColor; }
+.glance__tip { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--pc-radius-s); background: var(--pc-primary-soft); color: var(--pc-primary-deep); font-size: var(--fs-body); line-height: 1.5; font-weight: 600; }
+.dont-box__rest { margin: 10px 0 0; font-size: var(--fs-sub); line-height: 1.5; }
+/* 한눈에 보기: 질문마다 카드 하나, 사이 12px */
+.glance-list > .group + .dont-box,
+.glance-list > .dont-box + .group,
+.glance-list > .group + .group { margin-top: 12px; }
 
 /* 상세: 제목 줄을 누르면 펼쳐지는 원문 */
 .folds {
@@ -952,6 +906,87 @@ html[data-theme='dark'] .verdict__icon { color: var(--pc-bg); }
   letter-spacing: -0.02em;
 }
 .detail-head__sub { margin: 6px 0 0; font-size: var(--fs-sub); color: var(--pc-text-muted); }
+/* 약 이름 세 줄: 이름(큰 제목) / 용량 / 성분·구분(위 __sub) */
+.detail-head__dose { display: block; margin-top: 2px; font-size: var(--fs-title); font-weight: 600; letter-spacing: 0; }
+
+/* 내 약에서 연 상세 맨 위 주의 카드 (NHS 케어 카드 방식) */
+.care-card {
+  margin: 12px var(--pc-gutter) 0;
+  padding: 16px 18px;
+  border-radius: var(--pc-radius-l);
+  border-left: 6px solid;
+}
+.care-card--danger { background: var(--pc-danger-bg); color: var(--pc-danger-ink); border-left-color: var(--pc-danger); }
+.care-card--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); border-left-color: var(--pc-warn); }
+.care-card__title {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  line-height: 1.45;
+}
+.care-card__title svg { flex: none; width: 24px; height: 24px; margin-top: 1px; }
+.care-card--danger .care-card__title svg { color: var(--pc-danger); }
+.care-card--warn .care-card__title svg { color: var(--pc-warn); }
+.care-card__list { margin: 8px 0 0; padding-left: 1.1em; font-size: var(--fs-body); line-height: 1.5; }
+.care-card__list li { overflow-wrap: anywhere; }
+.care-card__next { margin: 8px 0 0; font-size: var(--fs-body); line-height: 1.5; }
+
+.full-link { margin-top: 16px; }
+
+/* 홈 (시안 E ①) */
+.btn--outline { border: 2px solid var(--pc-primary); }
+button.care-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: calc(100% - 2 * var(--pc-gutter));
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  text-align: left;
+  font: inherit;
+}
+button.care-card:active { filter: brightness(0.97); }
+.care-card--plain { background: var(--pc-surface); color: var(--pc-text); border-left-color: var(--pc-primary); box-shadow: var(--pc-card-shadow); }
+.home-meds { margin-top: 20px; }
+.home-meds__title { font-size: var(--fs-sub); font-weight: 800; line-height: 1.4; }
+.home-meds__pair, .home-meds__names { font-size: var(--fs-body); font-weight: 800; line-height: 1.45; overflow-wrap: anywhere; }
+.home-meds__names { font-weight: 600; }
+.home-meds__link { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: var(--fs-sub); font-weight: 700; color: var(--pc-primary-deep); }
+.home-meds__link svg { width: 20px; height: 20px; }
+.home-tv { margin-top: 12px; }
+.home-tv__icon { width: 24px; height: 24px; flex: none; color: var(--pc-peach); }
+.home-empty { margin-top: 20px; padding: 16px 18px; }
+.home-empty__title { margin: 0; font-size: var(--fs-body); font-weight: 700; }
+.home-empty__sub { margin: 4px 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--pc-text-muted); }
+/* 내 약 탭 맨 위 케어 카드 */
+.care-card--page { margin-top: 16px; }
+.care-card__pairs { margin: 8px 0 0; padding: 0; list-style: none; font-size: var(--fs-body); font-weight: 800; line-height: 1.45; }
+.care-card__pairs li { overflow-wrap: anywhere; }
+.care-card__pairs li + li { margin-top: 6px; }
+.care-card__group { display: block; font-size: var(--fs-sub); font-weight: 600; }
+
+/* 내 약 한 줄: 이름 크게 / 용량 / 성분 / 배지 */
+.med-row { align-items: center; }
+.med-row__name { display: block; font-size: var(--fs-title); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.med-row__dose { display: block; margin-top: 2px; font-size: var(--fs-body); line-height: 1.4; }
+/* 글자 배지: 높이를 고정하지 않아 글자가 커져도 잘리지 않는다 */
+.med-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-size: var(--fs-small);
+  font-weight: 800;
+  line-height: 1.4;
+}
+.med-badge--danger { background: var(--pc-danger-bg); color: var(--pc-danger-ink); }
+.med-badge--warn { background: var(--pc-warn-bg); color: var(--pc-warn-ink); }
+.med-badge--mine { background: var(--pc-primary-soft); color: var(--pc-primary-deep); }
+.group-note--empty { font-size: var(--fs-sub); color: var(--pc-text-muted); }
 .detail-head__alert { margin: 8px 0 0; }
 
 .detail-box { padding: 16px 18px; }
@@ -970,8 +1005,9 @@ html[data-theme='dark'] .verdict__icon { color: var(--pc-bg); }
 
 .doc-table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--pc-border); border-radius: var(--pc-radius-s); }
 .doc-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); line-height: 1.5; }
-.doc-table th, .doc-table td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--pc-divider); }
-.doc-table th { background: var(--pc-surface-2); font-weight: 700; white-space: nowrap; }
+/* 칸 안은 낱말 단위로 줄바꿈(keep-all): "만 7세~8세"가 글자마다 꺾이지 않고, 머리 줄도 줄바꿈해 열이 화면 밖으로 밀리지 않게 */
+.doc-table th, .doc-table td { padding: 10px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--pc-divider); word-break: keep-all; overflow-wrap: anywhere; }
+.doc-table th { background: var(--pc-surface-2); font-weight: 700; }
 .doc-table tr:last-child td { border-bottom: 0; }
 
 .meta-list { margin: 4px 0 0; }

@@ -157,7 +157,7 @@ export function SettingsPage({ onShowGuide, onMedicationsChanged, onNeedFamilyLo
           </span>
           <span className="row__body">
             <span className="row__title">{clearing ? '지우는 중' : '등록한 약 모두 지우기'}</span>
-            <span className="row__sub row__sub--guide">하나씩 지우려면 내 약 탭에서 지워 주세요.</span>
+            <span className="row__sub row__sub--guide">하나씩 빼려면 내 약 탭에서 그 약을 눌러 맨 아래 '내 약에서 빼기'를 눌러 주세요.</span>
           </span>
         </button>
       </div>

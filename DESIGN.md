@@ -28,7 +28,7 @@ colors:
   placeholder: "#75685C"
   border: "#EAE2D5"
   divider: "#F1EBE2"
-  chevron: "#BCB1A3"
+  chevron: "#8A7E70"
   mark-bg: "#FFE68A"
   peach: "#B4531A"
   peach-bg: "#FFEBDD"
@@ -222,7 +222,7 @@ components:
 - **Ink** (text): 본문과 제목. 토스트 바탕, 선택된 칩 바탕으로 뒤집어 쓴다.
 - **Slate** (text-muted): 설명문, 묶음 제목, 보조 제목.
 - **Pebble** (text-subtle): 줄 부제, 면책 문구, 비선택 탭, 아이콘.
-- **Placeholder Gray** (placeholder), **Hairline** (border), **Divider** (divider), **Chevron Gray** (chevron): 입력 힌트, 1px 테두리, 줄 사이 구분선, 목록 끝 화살표.
+- **Placeholder Gray** (placeholder), **Hairline** (border), **Divider** (divider), **Chevron Gray** (chevron): 입력 힌트, 1px 테두리, 줄 사이 구분선, 목록 끝 화살표. 화살표는 누를 수 있다는 표시라 그래픽 대비 3:1 이상(라이트 #8A7E70 흰 바탕 3.96:1, 다크 #8F857A 4.37:1, 2026-11-29 시안 E).
 
 ### Named Rules
 **The Fixed Meaning Rule.** 빨강은 병용금기, 노랑은 병용주의, 회색은 확인된 충돌 없음 또는 데이터 부족이다. 이 색들을 장식이나 다른 뜻으로 쓰지 않고, 색만으로 뜻을 전하지 않는다(상태 점 옆에 늘 글자, 결과 블록에 늘 아이콘과 문장).
@@ -319,7 +319,7 @@ components:
 ### Navigation
 - **하단 탭:** 3개(확인·내 약·설정), 흰 바탕, 위 1px 테두리, 높이 64px, 26px lucide 아이콘 + 15px/600 이름. 비선택은 Pebble, 선택은 이름이 Ink, 아이콘이 인디고. 누르면 Pressed Gray. 가족 탭(Users 아이콘)은 로그인한 기기에만 세 번째 자리에 들어가 4개가 된다.
 - **그룹 칩 줄(가족 탭):** 큰 제목 아래 가로 칩 줄로 범위(가족 그룹)를 고른다. 칩은 Chips 규칙 그대로(흰 바탕, 1px 테두리, 알약형, 56px), 선택은 Ink 반전(`aria-selected`), 끝에 "+ 새 그룹" 칩(Deep Indigo 글자). 넘치면 줄이 옆으로 밀린다(스크롤바 숨김). 칩을 바꾸면 내용이 그 방향에서 16px 밀려 들어온다(180ms, 움직임 줄이기면 없음). 관리 메뉴는 그 그룹의 관리자에게만 줄 목록으로 보이고, 드문 관리(권한·빼기·지우기)는 "그룹 관리" 덮는 화면에 모은다.
-- **상단 바:** 덮는 화면에서만. 바탕색 위 sticky, 56px 원형 뒤로 버튼(28px 화살표), 제목 18px/600.
+- **상단 바:** 덮는 화면에서만. 바탕색 위 sticky, 56px 높이 뒤로 버튼(28px 화살표 + "뒤로" 글자, 진한 보라. 시안 E: 아이콘만으로는 뜻이 안 보여서), 제목 18px/600.
 
 ### Verdict Block (signature)
 결과 화면의 주인공. 옅은 결과색 바탕, 24px 모서리, 안쪽 24px 22px 22px. 52px 원형 아이콘(진한 결과색 바탕, 흰 선 아이콘: 금기 X, 주의 삼각형, 확인 안 됨 물음표), 그 아래 결론(30px/800, 진한 결과색), 설명(18px), 근거 한 줄(15px/600, "근거: 식약처 DUR …"). 그 아래 "내 약 N개와 비교했어요" 묶음 목록이 약별 상태를 보여 준다.

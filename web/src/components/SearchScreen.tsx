@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ChevronRight,
   CircleAlert,
   Info,
-  Pill,
   ScanBarcode,
   Search,
   Sparkles,
@@ -13,19 +12,24 @@ import {
 import { searchDrug, searchDrugByBarcode } from '../lib/nedrug-api'
 import { searchHealthFood, groupSameName } from '../lib/healthfood-api'
 import { addMedication, listMedications } from '../lib/db'
-import { checkInteraction, findConflictsAmong } from '../lib/dur'
+import { checkInteraction, findConflictsAmong, type AmongResult } from '../lib/dur'
 import { friendlyError } from '../lib/errors'
 import { useDialog } from '../lib/dialog'
 import type { NedrugItem, InteractionResult, UnifiedSearchResult } from '../lib/types'
 import type { HealthFoodItem } from '../lib/healthfood-api'
 import type { RegisteredMedication } from '../lib/db'
-import { ScanSheet } from './ScanSheet'
+import type { ScanOutcome } from './ScanSheet'
+import { splitMedName } from '../lib/med-name'
 import { TvIngredientSheet } from './TvIngredientSheet'
 import { ResultSheet } from './ResultSheet'
 import { IngredientCard } from './IngredientCard'
 import { Disclaimer } from './Disclaimer'
 import { pairLabel } from './MedsDurNotice'
 import type { DetailTarget } from './DetailModal'
+
+// 바코드 화면은 버튼을 누를 때 받는다: 바코드 라이브러리(약 375kB)가 첫 화면을 늦췄다 (plan.md 84, Lighthouse LCP 4.4초)
+const loadScanSheet = () => import('./ScanSheet')
+const ScanSheet = lazy(() => loadScanSheet().then((m) => ({ default: m.ScanSheet })))
 
 interface Props {
   onMedicationsChanged?: () => void
@@ -39,6 +43,8 @@ interface Props {
   active?: boolean
   /** 지금 탭을 다시 누르면 바뀌는 값: 결과 화면을 닫고 처음으로 */
   rootSignal?: number
+  /** 내 약 탭이 계산한 내 약끼리 대조 결과 (없으면 아직 모름 → 요약은 개수만) */
+  among?: AmongResult
 }
 
 interface DrugWithRaw extends UnifiedSearchResult {
@@ -110,7 +116,7 @@ function useDelayed<T>(value: T | null, ms: number): T | null {
   return shown
 }
 
-export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail, onShowMeds, rootSignal, active = true }: Props) {
+export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail, onShowMeds, rootSignal, active = true, among }: Props) {
   const [query, setQuery] = useState('')
   /** 마지막으로 검색한 말 (입력 중인 query와 구분) */
   const [searchedTerm, setSearchedTerm] = useState('')
@@ -123,6 +129,9 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
   /** 의약품이나 영양제 결과가 전체 건수보다 적게 왔다 (종류별 10건까지만 받는다, plan.md 62) */
   const [truncated, setTruncated] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // 마지막 검색에서 의약품·영양제 요청이 실패했나. 실패를 "결과 없음"으로 말하지 않으려고 따로 든다 (plan.md 79)
+  const [drugFailed, setDrugFailed] = useState(false)
+  const [hfFailed, setHfFailed] = useState(false)
   const [warn, setWarn] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [scannerOpen, setScannerOpen] = useState(false)
@@ -178,6 +187,8 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       setError(null)
       setWarn(null)
       setInfo(null)
+      setDrugFailed(false)
+      setHfFailed(false)
 
       // 영양제는 따로 받는다: 식품안전나라가 멈추면 함수가 12초 뒤에야 실패를 준다 (plan.md 57·59)
       const hfTask = searchHealthFood(q).then(
@@ -219,44 +230,47 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       // 의약품 검색이 실패하면 오류, 영양제만 실패하면 경고 (의약품 결과는 살아 있음)
       if (drugError) setError(drugError)
       else if (hf.error) setWarn(hf.error)
+      setDrugFailed(drugError !== null)
+      setHfFailed(hf.error !== null)
       setHfPending(false)
       setLoading(false)
     },
     [query],
   )
 
-  // 상자 바코드는 의약품만 찾을 수 있다. 영양제 바코드는 식품안전나라 바코드 서비스 활용신청 승인 뒤에 연결한다
-  const handleScan = useCallback(async (text: string) => {
-    setScannerOpen(false)
-    // 받는 중인 이름 검색의 늦은 응답이 바코드 결과를 덮지 않게 한다
-    searchSeq.current++
-    setHfPending(false)
-    setError(null)
-    setWarn(null)
-    setInfo(null)
+  // 상자 바코드는 의약품만 찾을 수 있다. 영양제 바코드는 식품안전나라 바코드 서비스 활용신청 승인 뒤에 연결한다.
+  // 못 찾았거나 실패하면 바코드 화면이 그 자리에서 안내하고, 찾았을 때만 화면을 닫고 결과를 보여 준다
+  const handleScan = useCallback(async (text: string): Promise<ScanOutcome> => {
     const code = text.trim()
-    const notFound = '이 바코드로는 제품을 못 찾았어요. 영양제는 아직 바코드로 찾을 수 없으니, 제품 이름으로 찾아 주세요.'
-    if (!/^\d{8,14}$/.test(code)) {
-      setInfo(notFound)
-      return
-    }
-    setLoading(true)
+    if (!/^\d{8,14}$/.test(code)) return { kind: 'invalid' }
     try {
       const drugs = (await searchDrugByBarcode(code)).map(adaptDrug).filter((d): d is DrugWithRaw => d !== null)
-      if (drugs.length === 0) {
-        setInfo(notFound)
-      } else {
-        setQuery(drugs[0].name)
-        setSearchedTerm(drugs[0].name)
-        setResults(drugs)
-        setTruncated(false)
-      }
-    } catch (e) {
-      setError(friendlyError(e))
-    } finally {
+      if (drugs.length === 0) return { kind: 'not-found' }
+      // 받는 중인 이름 검색의 늦은 응답이 바코드 결과를 덮지 않게 한다
+      searchSeq.current++
+      setScannerOpen(false)
+      setHfPending(false)
       setLoading(false)
+      setError(null)
+      setWarn(null)
+      setInfo(null)
+      setDrugFailed(false)
+      setHfFailed(false)
+      setQuery(drugs[0].name)
+      setSearchedTerm(drugs[0].name)
+      setResults(drugs)
+      setTruncated(false)
+      return { kind: 'found' }
+    } catch (e) {
+      return { kind: 'error', message: friendlyError(e) }
     }
   }, [])
+
+  function searchByNameFromScan() {
+    setScannerOpen(false)
+    // 덮는 화면이 닫히고 뒤로 가기 기록이 정리된 다음 검색칸에 초점을 준다
+    window.setTimeout(() => inputRef.current?.focus(), 0)
+  }
 
   function searchIngredient(label: string) {
     setTvOpen(false)
@@ -272,6 +286,8 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     setError(null)
     setWarn(null)
     setInfo(null)
+    setDrugFailed(false)
+    setHfFailed(false)
     inputRef.current?.focus()
   }
 
@@ -355,21 +371,77 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
   const showHome = results === null && !loading
 
-  return (
-    <>
-      {/* 홈 첫 줄: 등록해 둔 내 약 요약. 누르면 내 약 탭 */}
-      {showHome && registered.length > 0 && (
-        <button type="button" className="hello-card" onClick={() => onShowMeds?.()}>
-          <span className="hello-card__icon" aria-hidden="true">
-            <Pill />
-          </span>
-          <span className="hello-card__body">
-            <span className="hello-card__title">내 약 {registered.length}개를 등록해 두셨어요</span>
-            <span className="hello-card__sub">새 제품을 찾아 약 궁합을 보세요.</span>
+  // 첫 화면이 그려진 뒤 한가할 때 바코드 화면을 미리 받아 둔다: 처음 누를 때 기다림을 줄인다 (첫 화면 속도에는 영향 없음)
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
+    const prefetch = () => void loadScanSheet().catch(() => {})
+    if (w.requestIdleCallback) w.requestIdleCallback(prefetch)
+    else window.setTimeout(prefetch, 3000)
+  }, [])
+
+  /** 검색 결과 한 줄: 이름(크게) / 용량 / 성분, 영양제는 이름 / 제조. 누르면 상세, 아래 버튼 둘 */
+  function renderResult(item: SearchResultWithRaw) {
+    const isPending = showPending === item.id
+    const isRegistered = registeredIds.has(item.id)
+    // 상세 아래 버튼: 상세를 닫고 이 줄의 버튼과 같은 동작
+    const actions = {
+      onCheck: () => void handleCheck(item),
+      onRegister: isRegistered ? undefined : () => void handleRegister(item),
+    }
+    const detailTarget: DetailTarget =
+      item.kind === 'drug'
+        ? { kind: 'drug', raw: item.raw, actions }
+        : { kind: 'healthfood', raw: item.raw, actions }
+    const parts = item.kind === 'drug' ? splitMedName(item.name) : null
+    return (
+      <li key={`${item.kind}-${item.id}`} className="result-item">
+        <button type="button" className="row result-item__main" onClick={() => onOpenDetail?.(detailTarget)}>
+          <span className="row__body">
+            {parts ? (
+              <>
+                <span className="med-row__name">{parts.name}</span>
+                {parts.dose && <span className="med-row__dose">{parts.dose}</span>}
+                <span className="row__sub">{[parts.ingredient, ...parts.notes].filter(Boolean).join(' · ') || '의약품'}</span>
+              </>
+            ) : (
+              <>
+                <span className="med-row__name">{item.name}</span>
+                {item.manufacturer && <span className="row__sub">제조 {item.manufacturer}</span>}
+                {item.kind === 'healthfood' && item.sameNameCount > 1 && (
+                  <span className="row__sub">같은 이름 신고 {item.sameNameCount}건</span>
+                )}
+              </>
+            )}
+            {isRegistered && <span className="med-badge med-badge--mine">이미 내 약</span>}
           </span>
           <ChevronRight className="row__chev" aria-hidden="true" />
         </button>
-      )}
+        <div className="result-item__actions">
+          <button
+            type="button"
+            className="btn btn--primary btn--small"
+            onClick={() => void handleCheck(item)}
+            disabled={isPending}
+          >
+            {isPending ? <span className="spinner" aria-hidden="true" /> : '약\u00A0궁합 보기'}
+          </button>
+          {!isRegistered && (
+            <button
+              type="button"
+              className="btn btn--secondary btn--small"
+              onClick={() => void handleRegister(item)}
+              disabled={isPending}
+            >
+              내 약에 등록
+            </button>
+          )}
+        </div>
+      </li>
+    )
+  }
+
+  return (
+    <>
       <form
         className="search-form"
         role="search"
@@ -378,17 +450,21 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
           void handleSearch()
         }}
       >
+        {/* 시안 E: 라벨을 칸 밖에 보이게 (안내 글자가 칸 안에만 있으면 쓰기 시작하면 사라진다) */}
+        <label className="field-label" htmlFor="search-input">
+          약 이름으로 찾기
+        </label>
         <label className="field">
           <Search aria-hidden="true" />
-          <span className="sr-only">약이나 영양제 이름</span>
           <input
+            id="search-input"
             ref={inputRef}
             className="field__input"
             type="search"
             enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="약이나 영양제 이름"
+            placeholder="예: 타이레놀, 오메가3"
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
@@ -415,7 +491,19 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       {error && (
         <div className="notice notice--error" role="alert">
           <CircleAlert aria-hidden="true" />
-          <span>{error}</span>
+          <span>
+            {error}
+            {drugFailed && searchedTerm && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--small notice__retry"
+                onClick={() => void handleSearch(searchedTerm)}
+                disabled={loading}
+              >
+                다시 찾기
+              </button>
+            )}
+          </span>
         </div>
       )}
       {info && !error && (
@@ -427,71 +515,45 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       {warn && !error && (
         <div className="notice notice--warn" role="status">
           <TriangleAlert aria-hidden="true" />
-          <span>{warn}</span>
+          <span>
+            {warn}
+            {hfFailed && searchedTerm && (
+              <button
+                type="button"
+                className="btn btn--secondary btn--small notice__retry"
+                onClick={() => void handleSearch(searchedTerm)}
+                disabled={loading}
+              >
+                다시 찾기
+              </button>
+            )}
+          </span>
         </div>
       )}
 
       {showHome && (
         <>
-          <div className="quick">
+          <div className="block-actions">
             <button
               type="button"
-              className="quick__tile"
+              className="btn btn--secondary btn--outline"
               aria-haspopup="dialog"
               onClick={() => setScannerOpen(true)}
             >
-              <span className="quick__icon" aria-hidden="true">
-                <ScanBarcode />
-              </span>
-              <span className="quick__label">바코드로 찾기</span>
-            </button>
-            <button
-              type="button"
-              className="quick__tile"
-              aria-haspopup="dialog"
-              onClick={() => setTvOpen(true)}
-            >
-              <span className="quick__icon" aria-hidden="true">
-                <Sparkles />
-              </span>
-              <span className="quick__label">TV에서 들은 성분&nbsp;찾기</span>
+              <ScanBarcode aria-hidden="true" />
+              상자 바코드 찍기
             </button>
           </div>
 
-          <h2 className="group-label">내 약 {registered.length > 0 ? `${registered.length}개` : ''}</h2>
-          <ul className="group">
-            {registered.length === 0 ? (
-              <li>
-                <div className="row">
-                  <div className="row__body">
-                    <div className="row__title">아직 등록한 약이 없어요</div>
-                    <div className="row__sub row__sub--guide">드시는 약을 검색해서 "내 약에 등록"을 누르면 돼요.</div>
-                  </div>
-                </div>
-              </li>
-            ) : (
-              <>
-                {registered.slice(0, 2).map((m) => (
-                  <li key={m.id ?? m.itemSeq}>
-                    <div className="row">
-                      <div className="row__body">
-                        <div className="row__title">{m.itemName}</div>
-                        <div className="row__sub">{m.kind === 'drug' ? '의약품' : '영양제'}</div>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-                <li>
-                  <button type="button" className="row" onClick={onShowMeds}>
-                    <span className="row__body row__title row__title--link">
-                      {registered.length > 2 ? `전체 보기 (${registered.length}개)` : '내 약 관리'}
-                    </span>
-                    <ChevronRight className="row__chev" aria-hidden="true" />
-                  </button>
-                </li>
-              </>
-            )}
-          </ul>
+          <HomeMedsCard registered={registered} among={among} onShowMeds={onShowMeds} />
+
+          <div className="group home-tv">
+            <button type="button" className="row" aria-haspopup="dialog" onClick={() => setTvOpen(true)}>
+              <Sparkles className="home-tv__icon" aria-hidden="true" />
+              <span className="row__body row__title">TV에서 들은 성분 확인</span>
+              <ChevronRight className="row__chev" aria-hidden="true" />
+            </button>
+          </div>
           <Disclaimer />
         </>
       )}
@@ -506,78 +568,47 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         <>
           {searchedTerm && <IngredientCard term={searchedTerm} />}
 
-          <h2 className="group-label">
-            검색 결과 {results.length}개
-          </h2>
-
-          {results.length === 0 ? (
-            <div className="notice notice--info">
-              <Info aria-hidden="true" />
-              <span>"{searchedTerm}" 검색 결과가 없어요. 이름이나 띄어쓰기를 바꿔서 다시 찾아&nbsp;보세요.</span>
-            </div>
+          {results.length === 0 && !hfPending && drugFailed ? null : results.length === 0 &&
+            !hfPending &&
+            !hfFailed ? (
+            <>
+              <h2 className="group-label">검색 결과 0개</h2>
+              <div className="notice notice--info">
+                <Info aria-hidden="true" />
+                <span>"{searchedTerm}" 검색 결과가 없어요. 이름이나 띄어쓰기를 바꿔서 다시 찾아&nbsp;보세요.</span>
+              </div>
+            </>
           ) : (
-            <ul className="group">
-              {results.map((item) => {
-                const isPending = showPending === item.id
-                const isRegistered = registeredIds.has(item.id)
-                // 상세 아래 버튼: 상세를 닫고 이 줄의 버튼과 같은 동작
-                const actions = {
-                  onCheck: () => void handleCheck(item),
-                  onRegister: isRegistered ? undefined : () => void handleRegister(item),
-                }
-                const detailTarget: DetailTarget =
-                  item.kind === 'drug'
-                    ? { kind: 'drug', raw: item.raw, actions }
-                    : { kind: 'healthfood', raw: item.raw, actions }
-                return (
-                  <li key={`${item.kind}-${item.id}`} className="result-item">
-                    <button type="button" className="row result-item__main" onClick={() => onOpenDetail?.(detailTarget)}>
-                      <span className="row__body">
-                        <span className="row__title result-item__name">{item.name}</span>
-                        <span className="row__sub">
-                          {item.kind === 'drug' ? '의약품' : '영양제'}
-                          {isRegistered && ' (내\u00A0약에 등록됨)'}
-                        </span>
-                        {item.manufacturer && (
-                          <span className="row__sub">
-                            {item.kind === 'drug' ? '제조사' : '제조'} {item.manufacturer}
-                          </span>
-                        )}
-                        {item.kind === 'healthfood' && item.sameNameCount > 1 && (
-                          <span className="row__sub">같은 이름 신고 {item.sameNameCount}건</span>
-                        )}
-                      </span>
-                      <ChevronRight className="row__chev" aria-hidden="true" />
-                    </button>
-                    <div className="result-item__actions">
-                      <button
-                        type="button"
-                        className="btn btn--primary btn--small"
-                        onClick={() => void handleCheck(item)}
-                        disabled={isPending}
-                      >
-                        {isPending ? <span className="spinner" aria-hidden="true" /> : '약 궁합 보기'}
-                      </button>
-                      {!isRegistered && (
-                        <button
-                          type="button"
-                          className="btn btn--secondary btn--small"
-                          onClick={() => void handleRegister(item)}
-                          disabled={isPending}
-                        >
-                          내 약에 등록
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-          {hfPending && (
-            <p className="loading-line" role="status">
-              <span className="spinner" aria-hidden="true" /> 영양제도 찾고 있어요
-            </p>
+            // 시안 E: 탭 대신 위아래 구역. 의약품이 먼저(병용금기 판단이 있는 쪽)
+            (['drug', 'healthfood'] as const).map((kind) => {
+              const items = results.filter((r) => r.kind === kind)
+              const label = kind === 'drug' ? '의약품' : '영양제'
+              return (
+                <section key={kind} aria-label={`${label} 검색 결과`}>
+                  <h2 className="group-label">
+                    {label}{' '}
+                    {(kind === 'healthfood' && hfPending) || (kind === 'drug' ? drugFailed : hfFailed)
+                      ? ''
+                      : `${items.length}개`}
+                  </h2>
+                  {kind === 'healthfood' && hfPending ? (
+                    <p className="loading-line" role="status">
+                      <span className="spinner" aria-hidden="true" /> 영양제도 찾고 있어요
+                    </p>
+                  ) : (kind === 'drug' ? drugFailed : hfFailed) ? (
+                    <p className="group-note group-note--empty">
+                      {label} 정보를 불러오지 못했어요. 위 안내를 보고 다시 찾아&nbsp;주세요.
+                    </p>
+                  ) : items.length === 0 ? (
+                    <p className="group-note group-note--empty">
+                      이 이름의 {kind === 'drug' ? '의약품은' : '영양제는'} 찾지 못했어요.
+                    </p>
+                  ) : (
+                    <ul className="group">{items.map(renderResult)}</ul>
+                  )}
+                </section>
+              )
+            })
           )}
           {truncated && results.length > 0 && (
             <div className="notice notice--info" role="status">
@@ -589,7 +620,21 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         </>
       )}
 
-      {scannerOpen && <ScanSheet onClose={() => setScannerOpen(false)} onScan={(text) => void handleScan(text)} />}
+      {scannerOpen && (
+        <Suspense
+          fallback={
+            <div className="sheet" role="dialog" aria-modal="true" aria-label="바코드로 찾기">
+              <div className="sheet__body">
+                <p className="loading-line" role="status">
+                  <span className="spinner" aria-hidden="true" /> 카메라를 준비하고 있어요
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <ScanSheet onClose={() => setScannerOpen(false)} onScan={handleScan} onSearchByName={searchByNameFromScan} />
+        </Suspense>
+      )}
       {tvOpen && <TvIngredientSheet onClose={() => setTvOpen(false)} onPick={searchIngredient} />}
 
       {interactionContext && (
@@ -606,5 +651,67 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         />
       )}
     </>
+  )
+}
+
+/** 짝 이름: 성분 괄호를 빼고 이름과 용량 */
+function homePairName(full: string): string {
+  const p = splitMedName(full)
+  return p.dose ? `${p.name} ${p.dose}` : p.name
+}
+
+/**
+ * 홈 내 약 요약 (시안 E ①): 누르면 내 약 탭. 내 약 탭이 이미 계산한 대조 결과가 있을 때만 짝을 보인다 —
+ * 홈에서 따로 식약처에 묻지 않는다(첫 화면 요청을 늘리지 않으려고, plan.md 78 멈춤 조건).
+ * 짝이 없거나 아직 모르면 개수와 이름만. "괜찮다"고 단정하지 않는다
+ */
+function HomeMedsCard({
+  registered,
+  among,
+  onShowMeds,
+}: {
+  registered: RegisteredMedication[]
+  among?: AmongResult
+  onShowMeds?: () => void
+}) {
+  if (registered.length === 0) {
+    return (
+      <div className="group home-empty">
+        <p className="home-empty__title">아직 등록한 약이 없어요</p>
+        <p className="home-empty__sub">드시는 약을 위에서 찾아 "내 약에 등록"을 누르면 돼요.</p>
+      </div>
+    )
+  }
+  const danger = among?.conflicts.filter((c) => c.severity === 'danger') ?? []
+  const warn = among?.conflicts.filter((c) => c.severity === 'warn') ?? []
+  const shown = danger[0] ?? warn[0]
+  const tone = danger.length > 0 ? 'danger' : warn.length > 0 ? 'warn' : 'plain'
+  const pairCount = danger.length > 0 ? danger.length : warn.length
+  const names = registered.slice(0, 2).map((m) => (m.kind === 'drug' ? splitMedName(m.itemName).name : m.itemName))
+  return (
+    <button type="button" className={`care-card care-card--${tone} home-meds`} onClick={() => onShowMeds?.()}>
+      <span className="home-meds__title">
+        {tone === 'danger'
+          ? `내 약 ${registered.length}개 중 같이 드시면 안 되는 짝 ${pairCount}개`
+          : tone === 'warn'
+            ? `내 약 ${registered.length}개 중 같은 종류 겹침 ${pairCount}개`
+            : `내 약 ${registered.length}개`}
+      </span>
+      {shown ? (
+        <span className="home-meds__pair">
+          {homePairName(shown.aName)} + {homePairName(shown.bName)}
+          {pairCount > 1 && ` 외 ${pairCount - 1}개`}
+        </span>
+      ) : (
+        <span className="home-meds__names">
+          {names.join(', ')}
+          {registered.length > 2 && ` 외 ${registered.length - 2}개`}
+        </span>
+      )}
+      <span className="home-meds__link">
+        내 약에서 보기
+        <ChevronRight aria-hidden="true" />
+      </span>
+    </button>
   )
 }

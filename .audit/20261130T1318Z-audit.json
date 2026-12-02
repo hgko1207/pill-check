@@ -1,0 +1,70 @@
+{
+  "date": "2026-11-30T13:18Z",
+  "mode": "full",
+  "base": { "branch": "feat/redesign-e", "commit": "b4e50b2" },
+  "areas": {
+    "기능": { "score": 8.7, "findings": [
+      { "grade": "P1", "where": "web/src/lib/xmlDoc.ts:218,295 / 상세 어떻게 먹나요·원문 전체", "what": "어린이 용량표가 표로 안 잡혀 파이프 글자로 깨지고 용량 줄이 빠짐" },
+      { "grade": "P2", "where": "홈 내 약 요약 카드(첫 열기)", "what": "내 약 탭을 다녀오기 전까지 금기 짝이 있어도 중립으로 보임" }
+    ] },
+    "디자인": { "score": 9.1, "findings": [
+      { "grade": "P2", "where": "web/src/App.css:914,916-917,950", "what": "케어 카드 왼쪽 6px 색띠가 DESIGN.md Don't와 어긋남, 케어 카드 설명 없음" },
+      { "grade": "P2", "where": "검색 결과 목록", "what": "줄마다 진한 약 궁합 보기라 주 버튼이 4~8개" },
+      { "grade": "P2", "where": "검색 줄 / 상세 아래 버튼", "what": "같은 두 버튼 순서가 서로 반대" }
+    ] },
+    "사용성": { "score": 8.4, "nielsen": { "상태 보임": 3, "사용자 말": 4, "되돌리기": 3, "일관성": 2, "실수 방지": 3, "기억 대신 보임": 4, "빠른 사용": 3, "필요한 것만": 3, "오류 원인·다음 할 일": 2, "도움말": 3, "합계": 30 }, "findings": [
+      { "grade": "P1", "where": "web/src/components/GuideModal.tsx:82, 설정", "what": "같은 동작을 지우기/빼기로 부르고 사용법이 없는 '오른쪽 지우기' 버튼을 안내" },
+      { "grade": "P2", "where": "약 궁합 결과(내 약 0개)", "what": "이 약을 내 약에 등록 버튼 없음" },
+      { "grade": "P2", "where": "등록 순간 금기 대화상자", "what": "성공 토스트와 금기 대화상자가 동시에 뜸" }
+    ] },
+    "접근성": { "score": 8.7, "findings": [
+      { "grade": "P1", "where": "ResultSheet.tsx:127, DetailModal.tsx:96, GuideModal.tsx:29, TvIngredientSheet.tsx:27", "what": "aria-modal 덮는 화면에 초점 이동·inert 없음, 닫으면 초점이 BODY" },
+      { "grade": "P2", "where": "설정 가족 초대 코드 입력칸 .family-form__input", "what": "높이 52px로 기준 56px 미만" }
+    ] },
+    "화면 문구": { "score": 7.1, "findings": [
+      { "grade": "P1", "where": "web/src/components/SearchScreen.tsx:216-223", "what": "서버 오류·오프라인인데 검색 결과 없음 안내와 띄어쓰기 바꾸기 안내가 같이 뜸" },
+      { "grade": "P1", "where": "web/src/lib/healthfood-api.ts:181,185 → errors.ts:70-72", "what": "식품안전나라 서버 오류가 일반 Error라 '문제가 생겼어요'만 나옴" },
+      { "grade": "P2", "where": "web/src/lib/errors.ts:26", "what": "400 응답에 '(오류 400)' 노출, 원인 미안내" },
+      { "grade": "P2", "where": "GuideModal.tsx:65, RegisteredList.tsx:163", "what": "'약 궁합 보기을' 조사 오류" },
+      { "grade": "P2", "where": "바코드 오류 화면", "what": "다시 찾기/다시 찍기가 한 글자 차이" }
+    ] },
+    "코드 구조": { "score": 7.5, "findings": [
+      { "grade": "P1", "where": "web/src/components/SearchScreen.tsx:115-587", "what": "컴포넌트 하나 약 470줄, 여러 일을 맡고 가장 자주 바뀜" },
+      { "grade": "P2", "where": "web/src/components/FamilyPage.tsx:79-574", "what": "컴포넌트 약 495줄" },
+      { "grade": "P2", "where": "DetailModal.tsx:377, MedsDurNotice.tsx:44,6, SearchScreen.tsx:590", "what": "짝 이름 함수 복사 4곳, 화면마다 다르게 보임" },
+      { "grade": "P2", "where": "MedsDurNotice.tsx:35,107, RegisteredList.tsx:111, SearchScreen.tsx:310", "what": "약 키·충돌 거르기 복사 4곳, medKey 미사용" },
+      { "grade": "P2", "where": "SearchScreen info 상태, MedsDurNotice 비페이지 분기, App.css 미사용 클래스·토큰, safe 단계", "what": "개편 뒤 안 쓰는 코드" },
+      { "grade": "P2", "where": "web/src/lib/dialog.tsx:11-12", "what": "lib가 컴포넌트를 import(규칙 위반)" },
+      { "grade": "P2", "where": "web/src/components/RegisteredList.tsx:131-138", "what": "handleRemove에 try/catch 없음 (5개 상한으로 점수 미반영)" }
+    ] },
+    "주석과 문서": { "score": 6.8, "findings": [
+      { "grade": "P1", "where": "README.md:28, docs/api-key-guide.md:8", "what": "식품안전나라 가입 불필요라 적었지만 영양제 검색에 키 필수" },
+      { "grade": "P1", "where": "README.md:12,87-88,97,99, CLAUDE.md:3, web/README.md", "what": "상태·구성·색 표가 지금 코드와 반대(Week 0, Backend 없음, 노랑=병용주의, 초록)" },
+      { "grade": "P2", "where": "CLAUDE.md:15", "what": "예시 InteractionResultCard.tsx 없음" },
+      { "grade": "P2", "where": "DESIGN.md:263 등", "what": "홈 2열 타일 설명이 낡음, 시안 E 컴포넌트 없음" },
+      { "grade": "P2", "where": "med-name.ts:5, DetailModal.tsx:598, dur.ts:25-29, web/.env.example:26-29", "what": "조금 어긋난 주석 4곳" },
+      { "grade": "P2", "where": "web/src/lib/llm.ts:197-199", "what": "DEV 전용 VITE 키 참조에 이유 주석 없음" }
+    ] },
+    "테스트": { "score": 7.4, "findings": [
+      { "grade": "P1", "where": "db.ts addMedication, dur.ts compareWithMeds·findConflictsAmong, nedrug-api.ts searchDrugByBarcode, SearchScreen healthFoodResults", "what": "핵심 흐름을 지키는 검사 없음" },
+      { "grade": "P1", "where": "web/package.json scripts, CLAUDE.md 검증 명령", "what": "검사 스크립트 8개가 어디에도 연결되지 않아 자동으로 안 돎" },
+      { "grade": "P2", "where": "web/functions/api/family/[[path]].ts", "what": "권한 로직 검사 없음" },
+      { "grade": "P2", "where": "check-ingredients.mjs, check-overlap.mjs", "what": "gitignore된 자료 필요, Node 버전 요구 미기재" }
+    ] },
+    "보안": { "score": 7.5, "findings": [
+      { "grade": "P1", "where": "web/package.json vite 6.4.2 + vite.config.ts:53 host:true", "what": "LAN 개발 서버가 Windows fs.deny 우회 취약 버전(GHSA-fx2h-pf6j-xcff)" },
+      { "grade": "P2", "where": "web/functions/api/nedrug/[[path]].ts:57-59, foodsafety:57-59", "what": "Origin 없는 요청 통과, 횟수 제한 없음" },
+      { "grade": "P2", "where": "web/functions/api/llm.ts:108-123", "what": "임의 프롬프트를 받아 범용 Gemini 중계로 쓰일 수 있음" },
+      { "grade": "P2", "where": "운영 https://pill.hgko.dev/ (public/_headers 없음)", "what": "CSP·frame-ancestors·HSTS 없음" },
+      { "grade": "P2", "where": "public/feasibility.html:80", "what": "운영 같은 출처 실험 페이지가 unpkg 스크립트를 SRI 없이 부름" },
+      { "grade": "P2", "where": "web/vite.config.ts:55-62", "what": "dev 프록시가 키를 http로, 경로 제한 없이 보냄" }
+    ] },
+    "성능": { "score": 6.7, "lighthouse": { "performance": 63, "accessibility": 100, "bestPractices": 100, "fcp_s": 4.2, "lcp_s": 4.4, "tbt_ms": 10, "cls": 0.225 }, "findings": [
+      { "grade": "P1", "where": "BarcodeScanner.tsx:2, ScanSheet.tsx:3, dist index JS 800KB", "what": "JS 한 덩어리에 바코드 라이브러리까지 첫 화면, LCP 4.4초" },
+      { "grade": "P1", "where": "web/src/lib/dur.ts:196-200 fetchDurAll", "what": "약마다 요청 2건 동시(N+1), 첫 대조 12.6초·일부 504 (plan.md 70)" },
+      { "grade": "P1", "where": "RegisteredList.tsx:38, MedsDurNotice.tsx:123, FamilyPage.tsx:174-185", "what": "내 약끼리 대조 중 표시 없음, 실패도 조용히 넘김" },
+      { "grade": "P2", "where": "web/src/main.tsx:7, InstallHint.tsx:38", "what": "웹 글꼴 교체로 CLS 0.225" }
+    ] }
+  },
+  "total": 78
+}

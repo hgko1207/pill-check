@@ -34,6 +34,16 @@ export async function searchDrugByBarcode(code: string): Promise<NedrugItem[]> {
   return items.filter((item) => (item.BAR_CODE ?? '').split(',').some((c) => c.trim() === code))
 }
 
+/**
+ * 품목기준코드로 한 건 (내 약 상세, plan.md 73). item_seq도 일부만 같으면 걸리므로(2026-11-28 호출 확인:
+ * "2021060" → 17건) 정확히 같은 것만 돌려준다. 없으면 null
+ */
+export async function getDrugBySeq(itemSeq: string): Promise<NedrugItem | null> {
+  if (!/^\d+$/.test(itemSeq)) return null
+  const { items } = await fetchDrugs(`item_seq=${encodeURIComponent(itemSeq)}`, 5)
+  return items.find((item) => item.ITEM_SEQ === itemSeq) ?? null
+}
+
 async function fetchDrugs(filter: string, rows: number): Promise<DrugSearchPage> {
   const url =
     `${NEDRUG_BASE}/getDrugPrdtPrmsnDtlInq06` +

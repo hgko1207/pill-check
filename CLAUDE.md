@@ -1,12 +1,12 @@
 # 약똑똑 (PillCheck)
 
-60대 부모님과 그 자녀가 쓰는 약·영양제 상호작용 체크 PWA. 바코드·검색으로 제품을 찾아 등록한 약과의 DUR 충돌을 빨강/노랑/회색/초록으로 보여 준다.
+60대 부모님과 그 자녀가 쓰는 약·영양제 상호작용 체크 PWA. 바코드·검색으로 제품을 찾아 등록한 약과의 DUR 충돌을 빨강/노랑/회색으로 보여 준다(초록은 내지 않는다).
 - 스택: Vite 6 + React 19 + TypeScript(strict), Dexie(IndexedDB), vite-plugin-pwa, html5-qrcode. AI 해설은 Cloudflare Pages Function(`web/functions/api/llm.ts`) → Gemini. 배포는 Cloudflare Pages(`https://pill.hgko.dev`).
 - 답변은 한국어로, 코드 식별자는 영문으로 쓴다.
 
 ## 구조
 
-- `web/src/components/` — 화면·UI 컴포넌트 (`SearchScreen.tsx`, `InteractionResultCard.tsx` 등)
+- `web/src/components/` — 화면·UI 컴포넌트 (`SearchScreen.tsx`, `ResultSheet.tsx` 등)
 - `web/src/lib/` — API 클라이언트(`nedrug-api.ts`, `healthfood-api.ts`, `dur.ts`, `llm.ts`), DB(`db.ts`), 에러 변환(`errors.ts`), 타입(`types.ts`)
 - `web/src/App.css` — 디자인 토큰(`--pc-*`, 다크 모드 `html[data-theme='dark']`) + 컴포넌트 스타일
 - `web/functions/` — Cloudflare Pages Function (서버 측 키 사용, `functions/api/llm.ts` → `/api/llm`, IP별 하루 횟수 제한). `functions/api/nedrug`·`functions/api/foodsafety`는 배포본의 식약처·식품안전나라 호출 중계(dev는 Vite 프록시가 같은 경로를 받음). `functions/api/family`는 가족 연결(D1 `FAMILY_DB`) — 보는 사람은 Google 로그인 계정, 부모님(구성원)은 로그인 없이 초대 코드 → 기기 토큰. 로그인한 누구나 그룹을 만들고, 그룹 관리자(`family_members.is_manager`)가 그 그룹만 관리한다. 운영자 계정(`auth_users.role = 'admin'`)도 자기가 속하지 않은 그룹은 못 본다. Google 클라이언트 ID는 공개값이라 `wrangler.toml` `[vars] GOOGLE_CLIENT_ID`
@@ -32,7 +32,8 @@
 
 1. 타입체크: `npm --prefix web run typecheck` (`tsc --noEmit`, `web/src`만 대상 — `web/functions/`는 검사 안 됨)
 2. 빌드: `npm --prefix web run build`
-- 린트·테스트는 아직 없다. 동작 확인은 `npm --prefix web run dev` 후 브라우저/폰에서 한다.
+3. 검사 스크립트(네트워크 없이, Node 22.18 이상): `node scripts/gate-search/check-search-query.mjs`, `check-med-name.mjs`, `check-glance.mjs`, `check-dur-response.mjs`, `check-dur-coverage.mjs`, `check-efficacy.mjs` — 각각 실패하면 exit 1. (`check-ingredients`·`check-overlap`은 git에 없는 `scripts/gate-search/data/`가, `check-dur`는 식약처 키와 네트워크가 필요해 뺀다)
+- 린트와 테스트 러너는 없다. 화면 동작 확인은 `npm --prefix web run dev` 후 브라우저/폰에서 한다.
 
 ## 원칙
 

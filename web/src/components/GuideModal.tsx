@@ -29,8 +29,9 @@ export function GuideModal({ open, onClose }: Props) {
     <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="guide-title">
       <div className="sheet__body">
         <div className="topbar">
-          <button type="button" className="topbar__back" onClick={onClose} aria-label="뒤로">
+          <button type="button" className="topbar__back" onClick={onClose}>
             <ChevronLeft aria-hidden="true" />
+            뒤로
           </button>
         </div>
         <header className="detail-head">
@@ -57,11 +58,11 @@ export function GuideModal({ open, onClose }: Props) {
         <div className="group detail-box">
           <ol className="steps">
             <li>
-              제품 이름을 검색하거나 <b>바코드로 찾기</b>를 눌러요.
+              제품 이름을 검색하거나 <b>상자 바코드 찍기</b>를 눌러요.
               <span className="steps__eg">예: 비타민D, 칼슘제</span>
             </li>
             <li>
-              <b>약 궁합 보기</b>을 누르면 결과가 색으로 나와요.
+              <b>약 궁합 보기</b>를 누르면 결과가 색으로 나와요.
             </li>
           </ol>
           <ul className="legend">
@@ -78,7 +79,7 @@ export function GuideModal({ open, onClose }: Props) {
         <h2 className="group-label">더 드시지 않는 약</h2>
         <div className="group detail-box">
           <p className="detail-text">
-            <b>내 약</b> 탭에서 그 약 오른쪽의 <b>지우기</b>를 눌러요.
+            <b>내 약</b> 탭에서 그 약을 눌러 맨 아래 <b>내 약에서 빼기</b>를 눌러요.
           </p>
         </div>
 
