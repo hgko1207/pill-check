@@ -25,70 +25,6 @@
 - 멈춤 조건: 이럴 땐 멈추고 묻는다
 -->
 
-> **86~89 + 70: 전체 점검 남은 P1 (2026-12-04 계획, 승인 대기).** 근거 `.audit/20261130T1318Z-audit.md` P1 5·7·9·10·13·14번(1~4·6·8·11·12는 79~85에서 고침, PR #16 운영 배포 2026-12-02). 순서: 86 vite → 87 검사 묶기와 판정 검사 → 88 덮는 화면 초점 → 89 SearchScreen 나누기(87의 검사가 안전망) → 70 DUR 나눠 보내기(낮 시간 측정이 먼저) → 끝나면 `/cc-ready-extras:audit`로 다시 재서 되풀이 목록이 줄었는지 본다. 브랜치 `fix/audit-p1-rest`, 작업별 커밋, PR 하나.
->
-> 조사로 확인한 것(2026-12-04):
-> - vite 6 계열 최신은 6.4.6. 취약 범위(GHSA-fx2h-pf6j-xcff)는 `<=6.4.3`, 지금 6.4.2(`web/package.json:28` `^6.0.5`).
-> - Node 검사가 import할 수 있는 모듈은 import가 없거나 `.ts` 확장자를 붙인 것뿐이다(Node 22.18+ 타입 지우기). `tsconfig.json:8` `allowImportingTsExtensions: true`라 앱 코드에서 `./dur-match.ts`처럼 써도 된다. `dur.ts`(db·fetch), `nedrug-api.ts`·`healthfood-api.ts`(`./fetch-timeout`)는 Node에서 못 읽는다.
-> - 판정 코드: `web/src/lib/dur.ts:250-410` `compareWithMeds`(자료 받은 뒤 갈래 10개), `:437-471` `findConflictsAmong`. 매칭 자체는 이미 `dur-match.ts`에 있고 검사된다.
-> - 덮는 화면 `aria-modal` 10곳. 상세·사용법은 `.app__main` 밖, 약 궁합 결과·바코드·TV 성분은 `SearchScreen` 안(=`.app__main` 안)이라 `.app__main` 하나에 `inert`를 걸면 화면 자신도 막힌다 → 화면에서 위로 올라가며 형제에만 건다.
-> - `SearchScreen.tsx` 717줄: 순수 함수(`adaptDrug`·`adaptHealthFood`·`healthFoodResults` 64-104, `groupSameName`은 `healthfood-api.ts:99`), 상태 16개, 결과 줄(`renderResult` 383-442), 홈 요약 카드(`HomeMedsCard`·`homePairName` 658-717).
-
-### [x] 86. vite를 취약하지 않은 버전으로 (6.4.6)
-- 완료(2026-12-04): vite 6.4.2 → 6.4.6(`web/package.json` `^6.4.6`). `npm audit`에서 GHSA-fx2h-pf6j-xcff 사라짐. 남은 audit 17건은 모두 개발·빌드 도구(직접 의존 `vite-plugin-pwa`·`@vite-pwa/assets-generator`는 2.0 메이저가 필요, 나머지는 `npm audit fix`로 되는 하위 의존: cross-spawn, postcss, nanoid, terser, source-map-js 등) — 범위 밖이라 목록만. typecheck·build(첫 JS 458.35kB 그대로)·검사 6개 통과, dev(6.4.6) 헤드리스 홈 정상·콘솔 오류 0.
-- 목표: `web/package-lock.json`의 vite가 6.4.6이고 `npm --prefix web audit`에 GHSA-fx2h-pf6j-xcff가 나오지 않는다. dev(`--host`), build, preview가 전처럼 돈다.
-- 맥락: 점검 보안 P1 9번. vite 6.4.2 + `vite --host`(LAN 노출)가 Windows `server.fs.deny` 우회 범위라 같은 와이파이에서 `web/.env` 키를 읽힐 수 있다.
-- 변경할 파일: `web/package.json`(vite `^6.4.6`), `web/package-lock.json`
-- 참조: 없음(의존성 올리기)
-- 검증: typecheck, build, 검사 스크립트 6개, `npm --prefix web audit` 결과를 그대로 적음, dev 띄워 첫 화면 200과 헤드리스로 홈이 뜨는지. 우회 재현은 하지 않는다(`.env`를 읽게 되므로).
-- 안 하는 것: vite 7, `dev`에서 `--host` 빼기(폰 시험에 쓰므로 유지), audit의 다른 지적 고치기(나오면 목록만 적음)
-- 멈춤 조건: vite-plugin-pwa 등과 맞지 않아 build가 깨지면.
-
-### [x] 87. 검사 스크립트 묶기(npm run check)와 판정 검사 추가
-- 완료(2026-12-04): `web/src/lib/dur-judge.ts`(새, 판정 순수 함수 `judgeBeforeFetch`·`querySeqsFor`·`judgeWithMeds`·`pairsAmong`) — `dur.ts`에서 옮긴 블록 5개가 원래 코드와 글자 그대로 같음을 스크립트로 확인. `dur.ts`는 자료 받기 + 호출만(바깥 함수·반환 그대로, `AmongResult`·`PairConflict`는 다시 내보냄). `web/src/lib/med-rules.ts`(새) `normName`(healthfood-api에서 옮김)·`matchBarcode`·`isDuplicateMed`, `db.ts addMedication`·`nedrug-api.ts searchDrugByBarcode`가 사용. `check-judge.mjs` 37건(판정 갈래 전부 + 영양제 확인 금기, 내 약끼리 4건, 바코드 3건, 같은 제품 4건), `run-checks.mjs` + `npm --prefix web run check`(7개). 검사 하나를 일부러 틀리게 해 exit 1 확인 후 되돌림. CLAUDE.md 검증 3번·README 검증 절 갱신. 헤드리스(운영 중계): 결과 화면 빨강, 타이레놀 DUR만 500일 때도 빨강 유지(같은 시각 정부 서버 504가 섞여 한 번은 회색 "지금은 확인할 수 없어요" — 서버 쪽, 다시 돌려 2회 정상), 내 약 탭 빨강·실패 안내·다시 확인 정상.
-- 목표: `npm --prefix web run check` 하나로 네트워크 없이 도는 검사가 모두 돌고, 하나라도 실패하면 exit 1. 새 `check-judge.mjs`가 약 하나 확인 판정 갈래 전부(등록약 없음, 비교할 다른 약 없음, 빨강, 노랑 효능군, 노랑 성분 겹침, 전부 못 받음, 일부 못 받음 + 받은 자료에 빨강이면 빨강 유지, 영양제끼리 성분 대조만, 영양제끼리 자료 없음, 못 찾음)와 내 약끼리 짝 찾기(같은 제품 건너뛰기, 같은 짝 빨강·노랑 둘 다, 못 받은 약 수), 바코드 정확 일치, 같은 제품 등록 막기를 검사한다. CLAUDE.md 검증 명령 3번이 `npm --prefix web run check`가 된다.
-- 맥락: 테스트 P1 13·14번. 핵심 판정이 db(Dexie)·fetch와 한 파일이라 Node 검사가 import하지 못하고, 검사 스크립트는 사람이 기억할 때만 돈다.
-- 변경할 파일:
-  - `web/src/lib/dur-judge.ts`(새) — `dur.ts`의 "자료를 받은 뒤 판정" 부분(`compareWithMeds` 후반, `findConflictsAmong`의 짝 돌기, `receivedFor`, `toSide`)을 순수 함수로 옮김. 문구·순서 그대로. import는 `./dur-match.ts`·`./ingredient-alias.ts`(확장자 붙임)와 `import type`만
-  - `web/src/lib/dur.ts` — 자료 받기 + `dur-judge` 호출만 남김. 바깥 함수 이름·인자·반환 그대로
-  - `web/src/lib/med-rules.ts`(새) — `matchBarcode(items, code)`(지금 `nedrug-api.ts:32-35`의 걸러내기), `isDuplicateMed(list, med)`(지금 `db.ts:101-112`의 같은 제품 판단). 둘 다 Node에서 못 읽는 파일에 있어 따로 둔다
-  - `web/src/lib/nedrug-api.ts`, `web/src/lib/db.ts` — 위 함수 쓰기(db.ts의 `this.version` 블록은 건드리지 않음)
-  - `scripts/gate-search/check-judge.mjs`(새), `scripts/gate-search/run-checks.mjs`(새, 검사들을 차례로 돌리고 실패 이름을 모아 exit 1)
-  - `web/package.json` — `"check": "node ../scripts/gate-search/run-checks.mjs"`
-  - `CLAUDE.md` 검증 명령 3번, `README.md` 검증 절
-- 참조: `scripts/gate-search/check-efficacy.mjs`(dur-match를 Node로 읽는 방식), `web/src/lib/dur-match.ts`(순수 모듈)
-- 검증: typecheck, build, `npm --prefix web run check`. 기대값은 지금 문구를 그대로 써서 옮기기 전과 같은 판정임을 보인다. 검사 하나를 일부러 틀리게 해서 check가 exit 1인지 한 번 보고 되돌림. dev 헤드리스: 내 약 시드로 결과 화면 빨강, 일부 못 받음이 전과 같은지.
-- 안 하는 것: 판정 규칙·문구 바꾸기, CI 만들기(저장소에 CI 없음), `healthFoodResults` 검사(89에서 옮긴 뒤), 가족 서버 권한 검사(P2)
-- 멈춤 조건: 순수 함수로 떼려면 판정 결과가 바뀌어야 하는 곳이 나오면.
-
-### [x] 88. 덮는 화면이 열리면 초점을 그 안에, 닫으면 연 버튼으로
-- 완료(2026-12-04): `web/src/lib/modal-focus.ts`(새) `useModalFocus(ref, open, autoFocus)` — 연 요소 기억(누르면 잠기는 버튼은 마지막 focusin 요소로), 첫 버튼으로 초점, 화면에서 body까지 형제에 `inert`(내가 붙인 것만 떼기, 알림 영역 제외). **계획과 다른 점 2가지(사용자 보고함)**: (1) 덮는 화면(`.sheet`)은 아래 탭 막대 위에서 끝나고 탭을 누르면 닫히며 옮겨 가는 구조라 탭 막대는 막지 않음 — Tab이 화면과 탭 막대 사이만 돎. 확인 창은 탭 막대도 막음. (2) 원래부터 Esc가 위 화면(원문 전체, 빼기 확인 창)과 아래 상세를 같이 닫던 것을 `isTopModal`로 맨 위 하나만 닫게 고침(상세·결과·바코드·사용법·TV·그룹 관리 Esc, 원문 전체에 Esc 추가). 확인 창 2곳은 `autoFocus=false`로 원래 "취소에 테두리 없이" 유지. 헤드리스(412px, 라이트·다크, 진짜 마우스 누르기 + Tab 키 15번 + Esc): 사용법·TV·바코드·상세·원문 전체·빼기 확인 창·약 궁합 결과 모두 열면 "뒤로"(확인 창은 "취소")에 테두리 없이 초점, 화면·탭 막대 밖으로 Tab 0, 닫으면 연 버튼으로, 남은 inert 0. 원문 전체 Esc → 상세 남고 초점 "원문 전체 보기", 확인 창 취소 → "빼기" 버튼, 덮는 화면 열린 채 탭 누르기 → 닫히고 내 약 탭. 그룹 관리·다른 그룹 참여 창은 가족 로그인이 필요해 확인 안 함(같은 훅·같은 연결).
-- 목표: 상세, 원문 전체, 약 궁합 결과, 바코드, 사용법, TV 성분, 그룹 관리, 확인 창, 다른 그룹 참여 창이 열리면 초점이 그 화면 안(제목 또는 뒤로)으로 가고, Tab이 화면 뒤로 나가지 않으며(뒤에 `inert`), 닫으면(뒤로·Esc·버튼) 초점이 연 버튼으로 돌아간다. 화면 위에 또 화면(상세 → 원문 전체, 상세 → 빼기 확인 창)이 열렸다 닫혀도 아래 화면이 다시 움직인다.
-- 맥락: 접근성 P1 5번. 지금은 초점이 뒤에 남아 Tab이 안 보이는 뒤 버튼 7개를 지나고, Esc로 닫으면 초점이 BODY로 간다. 읽어 주기·키보드를 쓰는 어르신에게 영향.
-- 변경할 파일:
-  - `web/src/lib/modal-focus.ts`(새) — `useModalFocus(ref, open)`: 열 때 연 요소 기억 → 화면 안 제목/뒤로에 초점(테두리는 키보드일 때만) → 화면에서 `body`까지 올라가며 형제 요소에 `inert`(내가 붙인 것만 기억) → 닫을 때 떼고 연 요소로 초점(문서에 남아 있을 때만)
-  - `DetailModal.tsx`(상세·원문 전체), `ResultSheet.tsx`, `ScanSheet.tsx`, `GuideModal.tsx`, `TvIngredientSheet.tsx`, `GroupManageSheet.tsx`, `ConfirmDialog.tsx`, `JoinElsewhereDialog.tsx` — 훅 연결
-- 참조: `web/src/lib/back-close.ts`(덮는 화면 공통 훅을 lib에 두는 방식), `ConfirmDialog.tsx:27-43`(열 때 초점, `focusVisible: false`)
-- 검증: typecheck, build, check. dev 헤드리스(CDP): 화면마다 열기 → `document.activeElement`가 화면 안, Tab 15번 동안 화면 밖으로 안 나감, Esc·뒤로로 닫기 → 연 버튼에 초점. 상세 → 원문 전체 → 닫기 → 상세 안에서 Tab이 됨. 412px 라이트·다크 스크린샷으로 터치로 열 때 초점 테두리가 생기지 않는지.
-- 안 하는 것: 화면을 portal로 옮기기, 화면 모양 바꾸기, `SearchScreen`의 "카메라를 준비하고 있어요" 잠깐 화면(곧 바코드 화면으로 바뀜)
-- 멈춤 조건: 형제 `inert` 방식으로 안 되는 구조가 나와 portal이 필요해지면.
-
-### [x] 89. SearchScreen.tsx 나누기 (동작 그대로)
-- 완료(2026-12-04): `SearchScreen.tsx` 717 → 337줄. 뗀 곳: `web/src/lib/search-results.ts`(adaptDrug·adaptHealthFood·healthFoodResults·결과 타입 + `groupSameName`을 healthfood-api에서 옮김, 83줄), `web/src/lib/use-search.ts`(검색 상태·검색 실행·바코드 결과 보이기·지우기 훅, 143줄), `web/src/components/SearchResults.tsx`(결과 목록 + 검색 위 안내 띠 `SearchNotices`), `HomeMedsCard.tsx`, `ConflictWarning.tsx`(`useConflictWarning` — `pairLabel`이 components에 있어 lib가 아닌 components에 둠). 계획에 없던 `SearchNotices`·`ConflictWarning`은 350줄을 넘어(415줄) 계획의 "넘으면 훅으로"에 따라 뗌. `check-search-results.mjs` 7건 추가(검사 8개). 안전망: 정부 서버 대신 고정 응답(가짜 의약품 3·영양제 4·DUR 금기 행)으로 12장면(홈, 검색 결과, 상세, 약 궁합 결과, 등록 뒤 금기 경고, 등록 후, 결과 없음, 서버 오류, 다시 찾기, 지우기, 바코드, TV 성분)을 고치기 전 2회 찍어 글자·픽셀이 같음을 확인한 뒤, 단계마다(5단계) 비교 → 글자 차이 0, 픽셀 차이 0. 바코드 숫자 넣기로 찾음/없음 따로 확인, 88 초점 검사 재실행 통과. 첫 JS 461.14kB(458→460→461, 88·89에서 +2.8kB).
-- 목표: `web/src/components/SearchScreen.tsx`가 350줄 아래(지금 717줄)이고 화면·동작이 전과 같다. 떼어 낸 `healthFoodResults`(옛 이름 뒤로, 같은 이름 묶기)를 검사가 덮고 `npm run check`에 들어간다.
-- 맥락: 코드 구조 P1 10번. 한 컴포넌트가 검색·바코드·등록·충돌 경고·결과·홈을 다 맡고, 최근 한 달 커밋 17번으로 가장 자주 바뀐다.
-- 변경할 파일:
-  - `web/src/lib/search-results.ts`(새) — `adaptDrug`, `adaptHealthFood`, `healthFoodResults`, 결과 타입, `groupSameName`(`healthfood-api.ts`에서 옮기고 import 고침. Node에서 읽히게)
-  - `web/src/lib/use-search.ts`(새) — 검색어·결과·오류·영양제 늦게 오기 상태와 검색 실행 훅
-  - `web/src/components/SearchResults.tsx`(새) — 의약품·영양제 구역과 결과 줄(`renderResult`)
-  - `web/src/components/HomeMedsCard.tsx`(새) — 홈 내 약 요약 카드와 `homePairName`
-  - `web/src/components/SearchScreen.tsx` — 위를 조합. 등록·충돌 경고는 남기거나, 350줄을 넘으면 훅으로
-  - `scripts/gate-search/check-search-results.mjs`(새), `run-checks.mjs` 목록
-- 참조: `/cc-ready-extras:refactor`(안전망 먼저, 단계마다 검증), `web/src/lib/med-name.ts`(순수 함수 + 검사)
-- 검증: 단계마다 typecheck·build·check. dev 헤드리스로 고치기 전·후 같은 장면 스크린샷 비교(홈, 검색 결과 의약품·영양제, 검색 오류, 바코드 열기, 등록 뒤 충돌 경고, 결과 화면; mock 'pass'·오류 모드). 첫 화면 JS가 458kB에서 크게 늘지 않음.
-- 안 하는 것: 짝 이름 함수 하나로 합치기, 안 쓰는 `info` 상태 지우기(둘 다 P2, 따로), 문구·모양 바꾸기
-- 멈춤 조건: 나누다가 동작을 바꿔야 하는 곳이 나오면.
-
 > **71~78: 시안 E 개편 (2026-11-28 승인 대기).** 아버님(60대, 폰 글자 크게) 사용에서 나온 문제: 약 이름·설명이 두세 줄로 꺾여 읽기 어렵고, 바코드가 흐리고 안 읽히고, 등록한 약은 상세를 못 본다. 디자인 시안 A~E 중 E(교차검증 반영안, KRDS 규칙 + NHS 건강 정보 표현)로 결정. 캔버스: https://claude.ai/artifact/Hsx8YfMiR9h63s94FAgMcX (보드 `E-Verified`).
 >
 > 순서: 기능(71 바코드 인식 → 72 못 찾음 안내 → 73 등록약 상세) → 글자 체계(74) → 화면(75 상세 → 76 내 약 → 77 검색 결과 → 78 홈). 기능이 먼저인 이유는 화면 개편 없이도 아버님이 바로 쓰는 문제라서. 상세를 화면 중 먼저 하는 이유는 73에서 내 약이 상세로 이어지기 때문. 작업마다 따로 검증한다. 브랜치는 `feat/redesign-e` 하나에서 작업별로 커밋하고, 71~73을 먼저 PR로 올린다.
@@ -248,27 +184,6 @@
 - 검증: typecheck, build. 함수는 타입체크 대상이 아니라 직접 읽어 확인. dev 헤드리스: 20개 시드 → 표시 "20/20", 21번째 등록 안내, 첫 대조 시간(식약처 요청 최대 40건) 측정, 412px 목록 스크린샷. 운영 배포 때 함수와 앱을 같이 올린다(앱만 먼저 가면 11~20개째 부모님 약 올리기가 서버에서 거절됨).
 - 안 하는 것: 상한 없애기, 목록 검색·정렬
 - 멈춤 조건: 20개 첫 대조가 10초를 넘거나 식약처 요청이 거절되면 숫자를 다시 묻는다.
-
-### [x] 70. 식약처 DUR 요청을 나눠 보내 시간 초과 줄이기
-- 완료(2026-12-04): `web/src/lib/dur.ts` `withDurSlot` — DUR 네트워크 요청을 동시 6건으로 제한(캐시 맞음은 그대로, 시간 제한은 자리를 얻은 뒤부터, 끝난 자리를 기다리던 요청에 바로 넘김). 고른 근거(측정 스크립트, 운영 중계, 22:31~22:35 3회): 동시 40 실패 10·10·7/40 12.0~12.1초, 6건씩 0·0·0/40 12.6~13.7초, 실패만 다시 부르기는 더 나아지지 않아 뺌. 앱 헤드리스(내 약 20개, 캐시 없음, 고치기 전·후 번갈아):
-
-  | | 내 약 탭 첫 대조 | DUR 504 | 동시 최대 |
-  |---|---|---|---|
-  | 고치기 전 | 12.1 / 12.3 / 9.3초 | 17 / 14 / 0 (40건 중) | 40 |
-  | 고친 뒤 | 13.8 / 11.5 / 11.8 / 11.9초 | 1 / 0 / 0 / 0 | 6 (첫 회만 13: 고친 직후 dev 화면 갱신과 겹친 것으로 봄) |
-  | 결과 화면(타이레놀 vs 내 약 20개) | 전 12.2초, 504 13/43 → 후 12.8 / 12.5초, 504 0/43 | | |
-
-  20초를 넘지 않아 멈춤 조건에 걸리지 않음. 낮 시간 측정은 하지 않았다(밤 10시 반, 한 건 중앙값 2.7초로 느린 시간대는 아니었음).
-- 목표: 내 약 20개 첫 대조(캐시 없음)에서 DUR 요청 실패(504)가 지금보다 줄어 "확인하지 못했어요"가 덜 나온다. 같은 시간대에 고치기 전·후를 번갈아 3회 이상 재서 실패 건수와 걸린 시간을 표로 남긴다. 결과 화면(약 하나 확인)이 느려지지 않는다.
-- 맥락: 68 검증에서 첫 대조 12.6초, DUR 요청 15~30%가 중계 시간 제한(6초×2)에 걸려 504. 노비르·심바로드 금기 짝이 이 때문에 빨강 대신 "확인 못 함"이 된 회차가 있었다. 지금은 약마다 금기·효능군 요청을 한꺼번에 보낸다(`web/src/lib/dur.ts:196-199` `fetchDurAll`, 20개면 40건 동시).
-- 조사(2026-11-22 0시 무렵, 운영 중계에 node로 직접): 동시 40건 → 실패 40/40, 16/40. 6건씩 → 25/40. 4건씩 → 4/40(66.6초·57.9초 걸림). 한 건 중앙값도 4~12초라 **정부 서버 자체가 느린 시간대였고, 동시 요청이 원인인지는 확인 안 됨**. 낮 시간에 다시 재는 것이 첫 단계.
-- 승인(2026-11-22 00:30). 그 시각 DUR 한 건씩 3번도 모두 12초 뒤 504라 측정을 미룸. 측정 스크립트 `scripts/gate-search/measure-dur-concurrency.mjs`(A 동시 40, B 6건씩, C 동시 40 + 실패만 다시, D 6건씩 + 실패만 다시)를 넣었다. 00:31 실행: A 실패 40/40(12.2초), B 16/40(58.1초) — 같은 방향이지만 서버가 느린 때라 결론으로 쓰지 않는다. 다음 세션은 낮에 이 스크립트를 2~3번 돌리는 것부터.
-- 변경할 파일:
-  - `web/src/lib/dur.ts` — `fetchDurAll`에서 동시 요청 수 제한(예: 6), 실패한 약만 한 번 더 부르기 중 측정으로 고른 것
-- 참조: `web/functions/api/nedrug/[[path]].ts`의 재시도(6초×2), `dur.ts`의 `inflight`(같은 요청 합치기)
-- 검증: typecheck, build, 기존 `scripts/gate-search/check-dur-*.mjs`. scratchpad의 측정 스크립트로 낮 시간 동시 40건·6건씩·실패만 다시 부르기 비교. dev 헤드리스: 20개 첫 대조 시간·확인 못함 여부, 결과 화면 한 건 확인 시간.
-- 안 하는 것: 중계 함수 시간 제한 바꾸기, 식약처 자료를 미리 받아 두기, 화면 문구
-- 멈춤 조건: 낮 시간 측정에서 동시 요청 수와 실패가 관계없으면(한 건씩도 비슷하게 실패) 고칠 방향을 다시 묻는다. 나눠 보내서 첫 대조가 20초를 넘으면 묻는다.
 
 ### [ ] 69. 개인정보 처리방침 페이지
 - 목표: 설정 "알아 두세요"와 가족 연결 동의 창에서 "개인정보 처리방침"을 누르면 앱 안 페이지가 열린다. 페이지에 쉬운 말로: 무엇을 어디에 저장하나(기기 안 / 가족 연결 시 서버), 왜, 얼마나 보관하나(연결을 끊거나 그룹을 지울 때까지, AI 횟수용 IP 이틀), 누구에게 맡기나·해외 이전(Cloudflare, Inc. 미국 — 저장, Google LLC 미국 — AI 해설, 항목·시기·방법), 지우는 법(약 삭제, 연결 끊기, 브라우저 데이터 지우기), 문의처, 시행일. 18px, 다크·글자 크게, 뒤로 가기로 닫힘.
@@ -471,6 +386,91 @@
 - 멈춤 조건: 구성원이 많아 DUR 요청이 한꺼번에 몰려 `/api/nedrug`가 429를 내면 동시에 부르는 수를 줄이는 방법을 정하고 알린다. 병용금기 짝을 가진 테스트 의약품을 못 찾으면 그렇다고 보고하고 대조 함수만 따로 확인한다.
 
 ## 완료
+
+> **86~89 + 70: 전체 점검 남은 P1 (2026-12-04 계획·승인, 완료).** 근거 `.audit/20261130T1318Z-audit.md` P1 5·7·9·10·13·14번(1~4·6·8·11·12는 79~85에서 고침, PR #16 운영 배포 2026-12-02). 순서: 86 vite → 87 검사 묶기와 판정 검사 → 88 덮는 화면 초점 → 89 SearchScreen 나누기(87의 검사가 안전망) → 70 DUR 나눠 보내기(낮 시간 측정이 먼저) → 끝나면 `/cc-ready-extras:audit`로 다시 재서 되풀이 목록이 줄었는지 본다. 브랜치 `fix/audit-p1-rest`, 작업별 커밋, PR 하나.
+>
+> 조사로 확인한 것(2026-12-04):
+> - vite 6 계열 최신은 6.4.6. 취약 범위(GHSA-fx2h-pf6j-xcff)는 `<=6.4.3`, 지금 6.4.2(`web/package.json:28` `^6.0.5`).
+> - Node 검사가 import할 수 있는 모듈은 import가 없거나 `.ts` 확장자를 붙인 것뿐이다(Node 22.18+ 타입 지우기). `tsconfig.json:8` `allowImportingTsExtensions: true`라 앱 코드에서 `./dur-match.ts`처럼 써도 된다. `dur.ts`(db·fetch), `nedrug-api.ts`·`healthfood-api.ts`(`./fetch-timeout`)는 Node에서 못 읽는다.
+> - 판정 코드: `web/src/lib/dur.ts:250-410` `compareWithMeds`(자료 받은 뒤 갈래 10개), `:437-471` `findConflictsAmong`. 매칭 자체는 이미 `dur-match.ts`에 있고 검사된다.
+> - 덮는 화면 `aria-modal` 10곳. 상세·사용법은 `.app__main` 밖, 약 궁합 결과·바코드·TV 성분은 `SearchScreen` 안(=`.app__main` 안)이라 `.app__main` 하나에 `inert`를 걸면 화면 자신도 막힌다 → 화면에서 위로 올라가며 형제에만 건다.
+> - `SearchScreen.tsx` 717줄: 순수 함수(`adaptDrug`·`adaptHealthFood`·`healthFoodResults` 64-104, `groupSameName`은 `healthfood-api.ts:99`), 상태 16개, 결과 줄(`renderResult` 383-442), 홈 요약 카드(`HomeMedsCard`·`homePairName` 658-717).
+
+### [x] 86. vite를 취약하지 않은 버전으로 (6.4.6)
+- 완료(2026-12-04): vite 6.4.2 → 6.4.6(`web/package.json` `^6.4.6`). `npm audit`에서 GHSA-fx2h-pf6j-xcff 사라짐. 남은 audit 17건은 모두 개발·빌드 도구(직접 의존 `vite-plugin-pwa`·`@vite-pwa/assets-generator`는 2.0 메이저가 필요, 나머지는 `npm audit fix`로 되는 하위 의존: cross-spawn, postcss, nanoid, terser, source-map-js 등) — 범위 밖이라 목록만. typecheck·build(첫 JS 458.35kB 그대로)·검사 6개 통과, dev(6.4.6) 헤드리스 홈 정상·콘솔 오류 0.
+- 목표: `web/package-lock.json`의 vite가 6.4.6이고 `npm --prefix web audit`에 GHSA-fx2h-pf6j-xcff가 나오지 않는다. dev(`--host`), build, preview가 전처럼 돈다.
+- 맥락: 점검 보안 P1 9번. vite 6.4.2 + `vite --host`(LAN 노출)가 Windows `server.fs.deny` 우회 범위라 같은 와이파이에서 `web/.env` 키를 읽힐 수 있다.
+- 변경할 파일: `web/package.json`(vite `^6.4.6`), `web/package-lock.json`
+- 참조: 없음(의존성 올리기)
+- 검증: typecheck, build, 검사 스크립트 6개, `npm --prefix web audit` 결과를 그대로 적음, dev 띄워 첫 화면 200과 헤드리스로 홈이 뜨는지. 우회 재현은 하지 않는다(`.env`를 읽게 되므로).
+- 안 하는 것: vite 7, `dev`에서 `--host` 빼기(폰 시험에 쓰므로 유지), audit의 다른 지적 고치기(나오면 목록만 적음)
+- 멈춤 조건: vite-plugin-pwa 등과 맞지 않아 build가 깨지면.
+
+### [x] 87. 검사 스크립트 묶기(npm run check)와 판정 검사 추가
+- 완료(2026-12-04): `web/src/lib/dur-judge.ts`(새, 판정 순수 함수 `judgeBeforeFetch`·`querySeqsFor`·`judgeWithMeds`·`pairsAmong`) — `dur.ts`에서 옮긴 블록 5개가 원래 코드와 글자 그대로 같음을 스크립트로 확인. `dur.ts`는 자료 받기 + 호출만(바깥 함수·반환 그대로, `AmongResult`·`PairConflict`는 다시 내보냄). `web/src/lib/med-rules.ts`(새) `normName`(healthfood-api에서 옮김)·`matchBarcode`·`isDuplicateMed`, `db.ts addMedication`·`nedrug-api.ts searchDrugByBarcode`가 사용. `check-judge.mjs` 37건(판정 갈래 전부 + 영양제 확인 금기, 내 약끼리 4건, 바코드 3건, 같은 제품 4건), `run-checks.mjs` + `npm --prefix web run check`(7개). 검사 하나를 일부러 틀리게 해 exit 1 확인 후 되돌림. CLAUDE.md 검증 3번·README 검증 절 갱신. 헤드리스(운영 중계): 결과 화면 빨강, 타이레놀 DUR만 500일 때도 빨강 유지(같은 시각 정부 서버 504가 섞여 한 번은 회색 "지금은 확인할 수 없어요" — 서버 쪽, 다시 돌려 2회 정상), 내 약 탭 빨강·실패 안내·다시 확인 정상.
+- 목표: `npm --prefix web run check` 하나로 네트워크 없이 도는 검사가 모두 돌고, 하나라도 실패하면 exit 1. 새 `check-judge.mjs`가 약 하나 확인 판정 갈래 전부(등록약 없음, 비교할 다른 약 없음, 빨강, 노랑 효능군, 노랑 성분 겹침, 전부 못 받음, 일부 못 받음 + 받은 자료에 빨강이면 빨강 유지, 영양제끼리 성분 대조만, 영양제끼리 자료 없음, 못 찾음)와 내 약끼리 짝 찾기(같은 제품 건너뛰기, 같은 짝 빨강·노랑 둘 다, 못 받은 약 수), 바코드 정확 일치, 같은 제품 등록 막기를 검사한다. CLAUDE.md 검증 명령 3번이 `npm --prefix web run check`가 된다.
+- 맥락: 테스트 P1 13·14번. 핵심 판정이 db(Dexie)·fetch와 한 파일이라 Node 검사가 import하지 못하고, 검사 스크립트는 사람이 기억할 때만 돈다.
+- 변경할 파일:
+  - `web/src/lib/dur-judge.ts`(새) — `dur.ts`의 "자료를 받은 뒤 판정" 부분(`compareWithMeds` 후반, `findConflictsAmong`의 짝 돌기, `receivedFor`, `toSide`)을 순수 함수로 옮김. 문구·순서 그대로. import는 `./dur-match.ts`·`./ingredient-alias.ts`(확장자 붙임)와 `import type`만
+  - `web/src/lib/dur.ts` — 자료 받기 + `dur-judge` 호출만 남김. 바깥 함수 이름·인자·반환 그대로
+  - `web/src/lib/med-rules.ts`(새) — `matchBarcode(items, code)`(지금 `nedrug-api.ts:32-35`의 걸러내기), `isDuplicateMed(list, med)`(지금 `db.ts:101-112`의 같은 제품 판단). 둘 다 Node에서 못 읽는 파일에 있어 따로 둔다
+  - `web/src/lib/nedrug-api.ts`, `web/src/lib/db.ts` — 위 함수 쓰기(db.ts의 `this.version` 블록은 건드리지 않음)
+  - `scripts/gate-search/check-judge.mjs`(새), `scripts/gate-search/run-checks.mjs`(새, 검사들을 차례로 돌리고 실패 이름을 모아 exit 1)
+  - `web/package.json` — `"check": "node ../scripts/gate-search/run-checks.mjs"`
+  - `CLAUDE.md` 검증 명령 3번, `README.md` 검증 절
+- 참조: `scripts/gate-search/check-efficacy.mjs`(dur-match를 Node로 읽는 방식), `web/src/lib/dur-match.ts`(순수 모듈)
+- 검증: typecheck, build, `npm --prefix web run check`. 기대값은 지금 문구를 그대로 써서 옮기기 전과 같은 판정임을 보인다. 검사 하나를 일부러 틀리게 해서 check가 exit 1인지 한 번 보고 되돌림. dev 헤드리스: 내 약 시드로 결과 화면 빨강, 일부 못 받음이 전과 같은지.
+- 안 하는 것: 판정 규칙·문구 바꾸기, CI 만들기(저장소에 CI 없음), `healthFoodResults` 검사(89에서 옮긴 뒤), 가족 서버 권한 검사(P2)
+- 멈춤 조건: 순수 함수로 떼려면 판정 결과가 바뀌어야 하는 곳이 나오면.
+
+### [x] 88. 덮는 화면이 열리면 초점을 그 안에, 닫으면 연 버튼으로
+- 완료(2026-12-04): `web/src/lib/modal-focus.ts`(새) `useModalFocus(ref, open, autoFocus)` — 연 요소 기억(누르면 잠기는 버튼은 마지막 focusin 요소로), 첫 버튼으로 초점, 화면에서 body까지 형제에 `inert`(내가 붙인 것만 떼기, 알림 영역 제외). **계획과 다른 점 2가지(사용자 보고함)**: (1) 덮는 화면(`.sheet`)은 아래 탭 막대 위에서 끝나고 탭을 누르면 닫히며 옮겨 가는 구조라 탭 막대는 막지 않음 — Tab이 화면과 탭 막대 사이만 돎. 확인 창은 탭 막대도 막음. (2) 원래부터 Esc가 위 화면(원문 전체, 빼기 확인 창)과 아래 상세를 같이 닫던 것을 `isTopModal`로 맨 위 하나만 닫게 고침(상세·결과·바코드·사용법·TV·그룹 관리 Esc, 원문 전체에 Esc 추가). 확인 창 2곳은 `autoFocus=false`로 원래 "취소에 테두리 없이" 유지. 헤드리스(412px, 라이트·다크, 진짜 마우스 누르기 + Tab 키 15번 + Esc): 사용법·TV·바코드·상세·원문 전체·빼기 확인 창·약 궁합 결과 모두 열면 "뒤로"(확인 창은 "취소")에 테두리 없이 초점, 화면·탭 막대 밖으로 Tab 0, 닫으면 연 버튼으로, 남은 inert 0. 원문 전체 Esc → 상세 남고 초점 "원문 전체 보기", 확인 창 취소 → "빼기" 버튼, 덮는 화면 열린 채 탭 누르기 → 닫히고 내 약 탭. 그룹 관리·다른 그룹 참여 창은 가족 로그인이 필요해 확인 안 함(같은 훅·같은 연결).
+- 목표: 상세, 원문 전체, 약 궁합 결과, 바코드, 사용법, TV 성분, 그룹 관리, 확인 창, 다른 그룹 참여 창이 열리면 초점이 그 화면 안(제목 또는 뒤로)으로 가고, Tab이 화면 뒤로 나가지 않으며(뒤에 `inert`), 닫으면(뒤로·Esc·버튼) 초점이 연 버튼으로 돌아간다. 화면 위에 또 화면(상세 → 원문 전체, 상세 → 빼기 확인 창)이 열렸다 닫혀도 아래 화면이 다시 움직인다.
+- 맥락: 접근성 P1 5번. 지금은 초점이 뒤에 남아 Tab이 안 보이는 뒤 버튼 7개를 지나고, Esc로 닫으면 초점이 BODY로 간다. 읽어 주기·키보드를 쓰는 어르신에게 영향.
+- 변경할 파일:
+  - `web/src/lib/modal-focus.ts`(새) — `useModalFocus(ref, open)`: 열 때 연 요소 기억 → 화면 안 제목/뒤로에 초점(테두리는 키보드일 때만) → 화면에서 `body`까지 올라가며 형제 요소에 `inert`(내가 붙인 것만 기억) → 닫을 때 떼고 연 요소로 초점(문서에 남아 있을 때만)
+  - `DetailModal.tsx`(상세·원문 전체), `ResultSheet.tsx`, `ScanSheet.tsx`, `GuideModal.tsx`, `TvIngredientSheet.tsx`, `GroupManageSheet.tsx`, `ConfirmDialog.tsx`, `JoinElsewhereDialog.tsx` — 훅 연결
+- 참조: `web/src/lib/back-close.ts`(덮는 화면 공통 훅을 lib에 두는 방식), `ConfirmDialog.tsx:27-43`(열 때 초점, `focusVisible: false`)
+- 검증: typecheck, build, check. dev 헤드리스(CDP): 화면마다 열기 → `document.activeElement`가 화면 안, Tab 15번 동안 화면 밖으로 안 나감, Esc·뒤로로 닫기 → 연 버튼에 초점. 상세 → 원문 전체 → 닫기 → 상세 안에서 Tab이 됨. 412px 라이트·다크 스크린샷으로 터치로 열 때 초점 테두리가 생기지 않는지.
+- 안 하는 것: 화면을 portal로 옮기기, 화면 모양 바꾸기, `SearchScreen`의 "카메라를 준비하고 있어요" 잠깐 화면(곧 바코드 화면으로 바뀜)
+- 멈춤 조건: 형제 `inert` 방식으로 안 되는 구조가 나와 portal이 필요해지면.
+
+### [x] 89. SearchScreen.tsx 나누기 (동작 그대로)
+- 완료(2026-12-04): `SearchScreen.tsx` 717 → 337줄. 뗀 곳: `web/src/lib/search-results.ts`(adaptDrug·adaptHealthFood·healthFoodResults·결과 타입 + `groupSameName`을 healthfood-api에서 옮김, 83줄), `web/src/lib/use-search.ts`(검색 상태·검색 실행·바코드 결과 보이기·지우기 훅, 143줄), `web/src/components/SearchResults.tsx`(결과 목록 + 검색 위 안내 띠 `SearchNotices`), `HomeMedsCard.tsx`, `ConflictWarning.tsx`(`useConflictWarning` — `pairLabel`이 components에 있어 lib가 아닌 components에 둠). 계획에 없던 `SearchNotices`·`ConflictWarning`은 350줄을 넘어(415줄) 계획의 "넘으면 훅으로"에 따라 뗌. `check-search-results.mjs` 7건 추가(검사 8개). 안전망: 정부 서버 대신 고정 응답(가짜 의약품 3·영양제 4·DUR 금기 행)으로 12장면(홈, 검색 결과, 상세, 약 궁합 결과, 등록 뒤 금기 경고, 등록 후, 결과 없음, 서버 오류, 다시 찾기, 지우기, 바코드, TV 성분)을 고치기 전 2회 찍어 글자·픽셀이 같음을 확인한 뒤, 단계마다(5단계) 비교 → 글자 차이 0, 픽셀 차이 0. 바코드 숫자 넣기로 찾음/없음 따로 확인, 88 초점 검사 재실행 통과. 첫 JS 461.14kB(458→460→461, 88·89에서 +2.8kB).
+- 목표: `web/src/components/SearchScreen.tsx`가 350줄 아래(지금 717줄)이고 화면·동작이 전과 같다. 떼어 낸 `healthFoodResults`(옛 이름 뒤로, 같은 이름 묶기)를 검사가 덮고 `npm run check`에 들어간다.
+- 맥락: 코드 구조 P1 10번. 한 컴포넌트가 검색·바코드·등록·충돌 경고·결과·홈을 다 맡고, 최근 한 달 커밋 17번으로 가장 자주 바뀐다.
+- 변경할 파일:
+  - `web/src/lib/search-results.ts`(새) — `adaptDrug`, `adaptHealthFood`, `healthFoodResults`, 결과 타입, `groupSameName`(`healthfood-api.ts`에서 옮기고 import 고침. Node에서 읽히게)
+  - `web/src/lib/use-search.ts`(새) — 검색어·결과·오류·영양제 늦게 오기 상태와 검색 실행 훅
+  - `web/src/components/SearchResults.tsx`(새) — 의약품·영양제 구역과 결과 줄(`renderResult`)
+  - `web/src/components/HomeMedsCard.tsx`(새) — 홈 내 약 요약 카드와 `homePairName`
+  - `web/src/components/SearchScreen.tsx` — 위를 조합. 등록·충돌 경고는 남기거나, 350줄을 넘으면 훅으로
+  - `scripts/gate-search/check-search-results.mjs`(새), `run-checks.mjs` 목록
+- 참조: `/cc-ready-extras:refactor`(안전망 먼저, 단계마다 검증), `web/src/lib/med-name.ts`(순수 함수 + 검사)
+- 검증: 단계마다 typecheck·build·check. dev 헤드리스로 고치기 전·후 같은 장면 스크린샷 비교(홈, 검색 결과 의약품·영양제, 검색 오류, 바코드 열기, 등록 뒤 충돌 경고, 결과 화면; mock 'pass'·오류 모드). 첫 화면 JS가 458kB에서 크게 늘지 않음.
+- 안 하는 것: 짝 이름 함수 하나로 합치기, 안 쓰는 `info` 상태 지우기(둘 다 P2, 따로), 문구·모양 바꾸기
+- 멈춤 조건: 나누다가 동작을 바꿔야 하는 곳이 나오면.
+
+### [x] 70. 식약처 DUR 요청을 나눠 보내 시간 초과 줄이기
+- 완료(2026-12-04): `web/src/lib/dur.ts` `withDurSlot` — DUR 네트워크 요청을 동시 6건으로 제한(캐시 맞음은 그대로, 시간 제한은 자리를 얻은 뒤부터, 끝난 자리를 기다리던 요청에 바로 넘김). 고른 근거(측정 스크립트, 운영 중계, 22:31~22:35 3회): 동시 40 실패 10·10·7/40 12.0~12.1초, 6건씩 0·0·0/40 12.6~13.7초, 실패만 다시 부르기는 더 나아지지 않아 뺌. 앱 헤드리스(내 약 20개, 캐시 없음, 고치기 전·후 번갈아):
+
+  | | 내 약 탭 첫 대조 | DUR 504 | 동시 최대 |
+  |---|---|---|---|
+  | 고치기 전 | 12.1 / 12.3 / 9.3초 | 17 / 14 / 0 (40건 중) | 40 |
+  | 고친 뒤 | 13.8 / 11.5 / 11.8 / 11.9초 | 1 / 0 / 0 / 0 | 6 (첫 회만 13: 고친 직후 dev 화면 갱신과 겹친 것으로 봄) |
+  | 결과 화면(타이레놀 vs 내 약 20개) | 전 12.2초, 504 13/43 → 후 12.8 / 12.5초, 504 0/43 | | |
+
+  20초를 넘지 않아 멈춤 조건에 걸리지 않음. 낮 시간 측정은 하지 않았다(밤 10시 반, 한 건 중앙값 2.7초로 느린 시간대는 아니었음).
+- 목표: 내 약 20개 첫 대조(캐시 없음)에서 DUR 요청 실패(504)가 지금보다 줄어 "확인하지 못했어요"가 덜 나온다. 같은 시간대에 고치기 전·후를 번갈아 3회 이상 재서 실패 건수와 걸린 시간을 표로 남긴다. 결과 화면(약 하나 확인)이 느려지지 않는다.
+- 맥락: 68 검증에서 첫 대조 12.6초, DUR 요청 15~30%가 중계 시간 제한(6초×2)에 걸려 504. 노비르·심바로드 금기 짝이 이 때문에 빨강 대신 "확인 못 함"이 된 회차가 있었다. 지금은 약마다 금기·효능군 요청을 한꺼번에 보낸다(`web/src/lib/dur.ts:196-199` `fetchDurAll`, 20개면 40건 동시).
+- 조사(2026-11-22 0시 무렵, 운영 중계에 node로 직접): 동시 40건 → 실패 40/40, 16/40. 6건씩 → 25/40. 4건씩 → 4/40(66.6초·57.9초 걸림). 한 건 중앙값도 4~12초라 **정부 서버 자체가 느린 시간대였고, 동시 요청이 원인인지는 확인 안 됨**. 낮 시간에 다시 재는 것이 첫 단계.
+- 승인(2026-11-22 00:30). 그 시각 DUR 한 건씩 3번도 모두 12초 뒤 504라 측정을 미룸. 측정 스크립트 `scripts/gate-search/measure-dur-concurrency.mjs`(A 동시 40, B 6건씩, C 동시 40 + 실패만 다시, D 6건씩 + 실패만 다시)를 넣었다. 00:31 실행: A 실패 40/40(12.2초), B 16/40(58.1초) — 같은 방향이지만 서버가 느린 때라 결론으로 쓰지 않는다. 다음 세션은 낮에 이 스크립트를 2~3번 돌리는 것부터.
+- 변경할 파일:
+  - `web/src/lib/dur.ts` — `fetchDurAll`에서 동시 요청 수 제한(예: 6), 실패한 약만 한 번 더 부르기 중 측정으로 고른 것
+- 참조: `web/functions/api/nedrug/[[path]].ts`의 재시도(6초×2), `dur.ts`의 `inflight`(같은 요청 합치기)
+- 검증: typecheck, build, 기존 `scripts/gate-search/check-dur-*.mjs`. scratchpad의 측정 스크립트로 낮 시간 동시 40건·6건씩·실패만 다시 부르기 비교. dev 헤드리스: 20개 첫 대조 시간·확인 못함 여부, 결과 화면 한 건 확인 시간.
+- 안 하는 것: 중계 함수 시간 제한 바꾸기, 식약처 자료를 미리 받아 두기, 화면 문구
+- 멈춤 조건: 낮 시간 측정에서 동시 요청 수와 실패가 관계없으면(한 건씩도 비슷하게 실패) 고칠 방향을 다시 묻는다. 나눠 보내서 첫 대조가 20초를 넘으면 묻는다.
 
 > **79~85: 전체 점검 P1 고치기 (2026-11-30 계획, 완료. PR #16 병합·운영 배포 2026-12-02).** 근거 `.audit/20261130T1318Z-audit.md`(78/100, P0 없음). 사용자에게 바로 보이는 것부터: 79 검색 오류 문구 → 80 용량표 → 81 빼기 안내 → 82 영양제 오류 → 83 대조 중 표시 → 84 첫 화면 번들 → 85 문서. 같은 브랜치 `feat/redesign-e`(PR #16)에 작업별 커밋. 74(글자 체계)는 아버님 폰 설정값을 받을 때까지 그대로 대기. 다 끝나면 같은 대상을 `/cc-ready-extras:audit`로 다시 재서 되풀이 목록이 줄었는지 본다.
 
