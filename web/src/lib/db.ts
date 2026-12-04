@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import { normName } from './healthfood-api'
+import { isDuplicateMed } from './med-rules'
 
 export type MedicationKind = 'drug' | 'healthfood'
 
@@ -98,18 +98,8 @@ export async function addMedication(
   const count = await db.medications.count()
   if (count >= MAX_MEDICATIONS) throw new MedicationLimitError()
 
-  const existing = await db.medications.where('itemSeq').equals(med.itemSeq).first()
-  if (existing) throw new DuplicateMedicationError()
-
-  // 영양제는 같은 제품명(공장만 다른 신고)도 같은 제품으로 본다.
-  // 옛 등록분은 itemSeq가 허가일자라 위 검사로는 못 잡는다.
-  if (med.kind === 'healthfood') {
-    const name = normName(med.itemName)
-    const all = await db.medications.toArray()
-    if (all.some((m) => m.kind === 'healthfood' && normName(m.itemName) === name)) {
-      throw new DuplicateMedicationError()
-    }
-  }
+  // 같은 품목코드, 영양제는 같은 제품명도 같은 제품 (med-rules.ts). 최대 20개라 전부 읽어도 된다
+  if (isDuplicateMed(await db.medications.toArray(), med)) throw new DuplicateMedicationError()
 
   return db.medications.add({
     ...med,

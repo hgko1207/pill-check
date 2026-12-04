@@ -12,6 +12,7 @@
 
 import { fetchWithTimeout, isTimeoutError } from './fetch-timeout'
 import { healthFoodQuery } from './search-query'
+import { normName } from './med-rules'
 
 // dev는 Vite 프록시, 배포본은 Cloudflare Pages Function(functions/api/foodsafety)이 같은 경로를 받아 키를 끼운다
 const BASE = '/api/foodsafety'
@@ -88,9 +89,6 @@ function insideParens(s: string, at: number): string {
   }
   return ''
 }
-
-/** 띄어쓰기·"(주)"·주식회사 표기를 뗀 이름 (제품명·업체명 비교용) */
-export const normName = (s: string | undefined) => (s ?? '').replace(/\s|\(주\)|주식회사|㈜/g, '')
 
 /**
  * 같은 제품명(띄어쓰기·"(주)"만 다름)을 하나로 묶는다. 제조 공장만 다른 신고가 여러 건이기 때문.

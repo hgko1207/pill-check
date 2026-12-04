@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
+    "check": "node ../scripts/gate-search/run-checks.mjs",
     "generate-pwa-assets": "pwa-assets-generator"
   },
   "dependencies": {

@@ -44,7 +44,8 @@
 - 안 하는 것: vite 7, `dev`에서 `--host` 빼기(폰 시험에 쓰므로 유지), audit의 다른 지적 고치기(나오면 목록만 적음)
 - 멈춤 조건: vite-plugin-pwa 등과 맞지 않아 build가 깨지면.
 
-### [ ] 87. 검사 스크립트 묶기(npm run check)와 판정 검사 추가
+### [x] 87. 검사 스크립트 묶기(npm run check)와 판정 검사 추가
+- 완료(2026-12-04): `web/src/lib/dur-judge.ts`(새, 판정 순수 함수 `judgeBeforeFetch`·`querySeqsFor`·`judgeWithMeds`·`pairsAmong`) — `dur.ts`에서 옮긴 블록 5개가 원래 코드와 글자 그대로 같음을 스크립트로 확인. `dur.ts`는 자료 받기 + 호출만(바깥 함수·반환 그대로, `AmongResult`·`PairConflict`는 다시 내보냄). `web/src/lib/med-rules.ts`(새) `normName`(healthfood-api에서 옮김)·`matchBarcode`·`isDuplicateMed`, `db.ts addMedication`·`nedrug-api.ts searchDrugByBarcode`가 사용. `check-judge.mjs` 37건(판정 갈래 전부 + 영양제 확인 금기, 내 약끼리 4건, 바코드 3건, 같은 제품 4건), `run-checks.mjs` + `npm --prefix web run check`(7개). 검사 하나를 일부러 틀리게 해 exit 1 확인 후 되돌림. CLAUDE.md 검증 3번·README 검증 절 갱신. 헤드리스(운영 중계): 결과 화면 빨강, 타이레놀 DUR만 500일 때도 빨강 유지(같은 시각 정부 서버 504가 섞여 한 번은 회색 "지금은 확인할 수 없어요" — 서버 쪽, 다시 돌려 2회 정상), 내 약 탭 빨강·실패 안내·다시 확인 정상.
 - 목표: `npm --prefix web run check` 하나로 네트워크 없이 도는 검사가 모두 돌고, 하나라도 실패하면 exit 1. 새 `check-judge.mjs`가 약 하나 확인 판정 갈래 전부(등록약 없음, 비교할 다른 약 없음, 빨강, 노랑 효능군, 노랑 성분 겹침, 전부 못 받음, 일부 못 받음 + 받은 자료에 빨강이면 빨강 유지, 영양제끼리 성분 대조만, 영양제끼리 자료 없음, 못 찾음)와 내 약끼리 짝 찾기(같은 제품 건너뛰기, 같은 짝 빨강·노랑 둘 다, 못 받은 약 수), 바코드 정확 일치, 같은 제품 등록 막기를 검사한다. CLAUDE.md 검증 명령 3번이 `npm --prefix web run check`가 된다.
 - 맥락: 테스트 P1 13·14번. 핵심 판정이 db(Dexie)·fetch와 한 파일이라 Node 검사가 import하지 못하고, 검사 스크립트는 사람이 기억할 때만 돈다.
 - 변경할 파일:

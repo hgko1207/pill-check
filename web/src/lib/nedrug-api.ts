@@ -1,6 +1,7 @@
 import type { NedrugItem, NedrugSearchResponse } from './types'
 import { fetchWithTimeout, isTimeoutError } from './fetch-timeout'
 import { drugQuery } from './search-query'
+import { matchBarcode } from './med-rules'
 
 // 2026-05 fact-check: Service06 → Service07 (구버전 90일 후 중지). 검증된 endpoint.
 // dev는 Vite 프록시, 배포본은 Cloudflare Pages Function(functions/api/nedrug)이 같은 경로를 받아 키를 붙인다
@@ -31,7 +32,7 @@ export async function searchDrug(name: string, opts: { rows?: number } = {}): Pr
  */
 export async function searchDrugByBarcode(code: string): Promise<NedrugItem[]> {
   const { items } = await fetchDrugs(`bar_code=${encodeURIComponent(code)}`, 10)
-  return items.filter((item) => (item.BAR_CODE ?? '').split(',').some((c) => c.trim() === code))
+  return matchBarcode(items, code)
 }
 
 /**

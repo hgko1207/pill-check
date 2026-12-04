@@ -46,15 +46,10 @@ npm --prefix web run dev       # 같은 와이파이의 폰에서도 열림(LAN 
 ```bash
 npm --prefix web run typecheck
 npm --prefix web run build
-node scripts/gate-search/check-search-query.mjs   # 네트워크 없이 도는 검사들 (Node 22.18 이상)
-node scripts/gate-search/check-med-name.mjs
-node scripts/gate-search/check-glance.mjs
-node scripts/gate-search/check-dur-response.mjs
-node scripts/gate-search/check-dur-coverage.mjs
-node scripts/gate-search/check-efficacy.mjs
+npm --prefix web run check   # 네트워크 없이 도는 검사 7개 (Node 22.18 이상), 하나라도 틀리면 exit 1
 ```
 
-`check-ingredients.mjs`·`check-overlap.mjs`는 내려받은 영양제 자료(`scripts/gate-search/data/`, git에 없음)가 있어야 하고, `check-dur.mjs`는 식약처 키와 네트워크가 필요합니다.
+검사 목록은 `scripts/gate-search/run-checks.mjs`에 있습니다. 약 궁합 판정(빨강·노랑·회색 갈래), 내 약끼리 대조, 바코드 일치, 같은 약 두 번 등록 막기는 `check-judge.mjs`가 봅니다. `check-ingredients.mjs`·`check-overlap.mjs`는 내려받은 영양제 자료(`scripts/gate-search/data/`, git에 없음)가 있어야 하고, `check-dur.mjs`는 식약처 키와 네트워크가 필요합니다.
 
 ---
 
