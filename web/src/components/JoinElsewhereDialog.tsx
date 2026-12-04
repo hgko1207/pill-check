@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Copy } from 'lucide-react'
 import { useBackClose } from '../lib/back-close'
+import { useModalFocus } from '../lib/modal-focus'
 import { useDialog } from '../lib/dialog'
 import { type InvitePreview } from '../lib/family'
 
@@ -23,6 +24,8 @@ export function JoinElsewhereDialog({ code, info, onJoinHere, onClose }: Props) 
   const shownCode = `${code.slice(0, 4)} ${code.slice(4)}`
 
   useBackClose(true, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef, true, false)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -49,7 +52,7 @@ export function JoinElsewhereDialog({ code, info, onJoinHere, onClose }: Props) 
   }
 
   return (
-    <div className="dialog-scrim" onClick={onClose}>
+    <div className="dialog-scrim" onClick={onClose} ref={sheetRef}>
       <div
         className="dialog"
         role="alertdialog"
