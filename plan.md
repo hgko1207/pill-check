@@ -25,6 +25,50 @@
 - 멈춤 조건: 이럴 땐 멈추고 묻는다
 -->
 
+> **90~92: 점검 남은 P1 (2026-12-05 계획, 승인 대기).** 근거 `.audit/20261204T1414Z-audit.md` P1 2건. 순서: 90 바코드 화면 미리 받기 미루기 → 잼 → 91 첫 화면 글꼴(재 보고 방법 고름) → 92 db.ts 캐시 주석. 브랜치 `perf/first-paint`, 작업별 커밋, PR 하나.
+>
+> 조사로 확인한 것(2026-12-05, `scratchpad/audit2/verify/lh-branch-2.json` Lighthouse 휴대폰 simulate):
+> - FCP 3.9초·LCP 4.2초. LCP 요소는 `footer.fineprint`(면책 글), 첫 바이트 5ms·렌더 지연이 대부분. 화면을 막는 파일은 CSS 하나(22KB, 306ms).
+> - 첫 화면 전에 받는 것(실측 시작 시각): 앱 JS 139KB(15ms), CSS 22KB, **Pretendard 글꼴 조각 10개 약 264KB**(94~186ms, VeryHigh), **바코드 화면 JS 101KB**(208ms). simulate는 실측 첫 화면(약 300ms) 전에 시작한 요청을 모두 첫 화면 경로로 계산하므로 이 380KB가 느린 4G 가정에서 1~2초를 더한다.
+> - 바코드 화면 미리 받기(`web/src/components/SearchScreen.tsx:189-195`)는 주석과 달리 `requestIdleCallback`이 첫 화면 전에 돈다.
+> - 글꼴은 서비스 워커가 처음 쓴 조각을 `CacheFirst`로 보관(`web/vite.config.ts` runtimeCaching) → 늦어지는 것은 처음 방문 때뿐. 글꼴은 `font-display: swap`이라 글자가 대체 글꼴로 먼저 보였다가 바뀌고, 이것이 CLS 0.22(P2)의 원인이다.
+> - 84 직후(11-30)의 LCP 2.0~2.1초는 12-04에 main으로도 다시 나오지 않았다(3.2~4.4초). 원인은 확인 안 함.
+
+### [ ] 90. 바코드 화면 미리 받기를 첫 화면 뒤로
+- 목표: Lighthouse 휴대폰 simulate에서 바코드 화면 JS(ScanSheet) 요청이 첫 화면(실측 FCP) 뒤에 시작한다. 같은 조건에서 고치기 전·후를 번갈아 3회씩 재 LCP를 표로 남긴다. 바코드 버튼을 처음 누를 때 기다림이 지금과 같다(이미 받아 둔 경우).
+- 맥락: 점검 성능 P1. 주석은 "첫 화면 속도에는 영향 없음"인데 실제로는 첫 화면 경로에 101KB가 들어간다.
+- 변경할 파일: `web/src/components/SearchScreen.tsx` — 미리 받기를 `load` 이벤트 뒤 몇 초(또는 그 뒤 한가할 때)로 미루고 주석을 실제와 맞춘다
+- 참조: 같은 자리의 기존 코드, plan.md 84
+- 검증: typecheck, build, check. 미리보기(`vite preview` 127.0.0.1)에서 Lighthouse 12.8.2 휴대폰 고치기 전·후 번갈아 3회씩(점수, FCP, LCP, ScanSheet 요청 시작 시각). 헤드리스로 홈이 뜬 뒤 몇 초 안에 ScanSheet를 받아 두는지, 오프라인에서 바코드 화면이 열리는지(서비스 워커 있는 미리보기).
+- 안 하는 것: 글꼴(91), 다른 화면 나누기
+- 멈춤 조건: 미리 받기를 미뤄도 ScanSheet 요청이 첫 화면 전에 남으면(다른 경로에서 부름) 원인을 적고 묻는다.
+
+### [ ] 91. 첫 화면 글꼴이 첫 화면을 늦추지 않게
+- 목표: 처음 방문(캐시 없음) Lighthouse 휴대폰 simulate에서 LCP가 4초 아래로 3회 연속 나온다. 화면 글꼴은 Pretendard 그대로(DESIGN.md), 두 번째 방문부터는 지금과 똑같이 보인다. CLS가 지금(0.22)보다 나빠지지 않는다.
+- 맥락: 점검 성능 P1의 나머지. 90만으로 부족하면 글꼴 264KB가 남은 원인이다.
+- 방법(90 뒤에 재 보고 고른다):
+
+  | 안 | 장점 | 단점 |
+  |---|---|---|
+  | A. 글꼴 CSS를 첫 화면 뒤에 불러오기(`main.tsx`의 정적 import → 첫 그리기 뒤 동적 import) **(추천)** | 첫 화면 경로에서 264KB가 빠짐, Pretendard 유지, 바꾸는 곳 한 줄 | 처음 방문 때 기본 글꼴로 잠깐 보였다가 바뀜(지금도 swap이라 비슷), CLS를 다시 재야 함 |
+  | B. 대체 글꼴 크기를 Pretendard에 맞추기(`size-adjust`·`ascent-override`)만 | 글자 바뀔 때 밀림(CLS P2)이 줄어듦 | LCP는 그대로 |
+  | C. 시스템 글꼴로 바꾸기 | 글꼴 다운로드가 없어짐 | DESIGN.md "Pretendard 한 가족"을 바꾸는 디자인 결정 — 사용자 결정이 필요 |
+
+- 변경할 파일(A 기준): `web/src/main.tsx` — 글꼴 CSS import 시점, 필요하면 `web/src/App.css` — 대체 글꼴 크기 맞춤(B를 함께)
+- 참조: `web/vite.config.ts` 글꼴 runtimeCaching, `pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css`
+- 검증: typecheck, build, check. Lighthouse 고치기 전·후 번갈아 3회씩(점수, FCP, LCP, CLS). 헤드리스 412px 라이트·다크·큰 글씨 스크린샷을 글꼴이 다 받아진 뒤 찍어 지금과 같은지(픽셀 비교), 두 번째 방문(서비스 워커 캐시)에서 첫 그리기부터 Pretendard인지.
+- 안 하는 것: C(시스템 글꼴로 바꾸기), 글꼴 조각을 직접 다시 만들기, JS 더 나누기
+- 멈춤 조건: A로도 LCP가 4초 아래로 안 내려가면 측정 결과를 보이고 다음 방법(JS 더 나누기 등)을 묻는다. A에서 CLS가 지금보다 나빠지면 B를 함께 하고, 그래도 나쁘면 묻는다.
+
+### [ ] 92. db.ts 캐시 주석을 지금 키 형식으로
+- 목표: `web/src/lib/db.ts:18-27` 주석이 `web/src/lib/dur.ts`의 `cacheKey`(병용금기 `itemSeq-v2:`, 효능군 `efcy-v1:`, 노인주의 `odsn-v1:`)와 "옛 `itemSeq:` 행은 쓰지 않음"을 말하고, 없는 타입 `DurTabooItem` 언급이 사라진다.
+- 맥락: 점검 주석과 문서 P1. 고칠 수 없는 스키마 파일이라 다음 마이그레이션을 이 주석으로 짜면 틀린다.
+- 변경할 파일: `web/src/lib/db.ts` — 주석만(`this.version(N)` 블록과 코드는 그대로)
+- 참조: `web/src/lib/dur.ts:37-40`
+- 검증: typecheck, build, check. `git diff`가 주석 줄만인지.
+- 안 하는 것: 스키마·캐시 형식 바꾸기
+- 멈춤 조건: 없음
+
 > **71~78: 시안 E 개편 (2026-11-28 승인 대기).** 아버님(60대, 폰 글자 크게) 사용에서 나온 문제: 약 이름·설명이 두세 줄로 꺾여 읽기 어렵고, 바코드가 흐리고 안 읽히고, 등록한 약은 상세를 못 본다. 디자인 시안 A~E 중 E(교차검증 반영안, KRDS 규칙 + NHS 건강 정보 표현)로 결정. 캔버스: https://claude.ai/artifact/Hsx8YfMiR9h63s94FAgMcX (보드 `E-Verified`).
 >
 > 순서: 기능(71 바코드 인식 → 72 못 찾음 안내 → 73 등록약 상세) → 글자 체계(74) → 화면(75 상세 → 76 내 약 → 77 검색 결과 → 78 홈). 기능이 먼저인 이유는 화면 개편 없이도 아버님이 바로 쓰는 문제라서. 상세를 화면 중 먼저 하는 이유는 73에서 내 약이 상세로 이어지기 때문. 작업마다 따로 검증한다. 브랜치는 `feat/redesign-e` 하나에서 작업별로 커밋하고, 71~73을 먼저 PR로 올린다.
