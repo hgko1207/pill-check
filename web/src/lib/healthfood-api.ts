@@ -90,25 +90,6 @@ function insideParens(s: string, at: number): string {
   return ''
 }
 
-/**
- * 같은 제품명(띄어쓰기·"(주)"만 다름)을 하나로 묶는다. 제조 공장만 다른 신고가 여러 건이기 때문.
- * 대표는 최종 수정일이 가장 최근인 것, 순서는 처음 나온 순서.
- */
-export function groupSameName(items: HealthFoodItem[]): { item: HealthFoodItem; count: number }[] {
-  const groups = new Map<string, { item: HealthFoodItem; count: number }>()
-  for (const item of items) {
-    const key = normName(item.PRDLST_NM)
-    const g = groups.get(key)
-    if (!g) {
-      groups.set(key, { item, count: 1 })
-      continue
-    }
-    g.count++
-    if ((item.LAST_UPDT_DTM ?? '') > (g.item.LAST_UPDT_DTM ?? '')) g.item = item
-  }
-  return [...groups.values()]
-}
-
 /** 제품명으로 쇼핑몰 검색 페이지 주소 (가격 API 없음, docs/next-supplement-search.md) */
 export function shopSearchUrls(name: string): { naver: string; coupang: string } {
   const q = encodeURIComponent(name)

@@ -73,7 +73,8 @@
 - 안 하는 것: 화면을 portal로 옮기기, 화면 모양 바꾸기, `SearchScreen`의 "카메라를 준비하고 있어요" 잠깐 화면(곧 바코드 화면으로 바뀜)
 - 멈춤 조건: 형제 `inert` 방식으로 안 되는 구조가 나와 portal이 필요해지면.
 
-### [ ] 89. SearchScreen.tsx 나누기 (동작 그대로)
+### [x] 89. SearchScreen.tsx 나누기 (동작 그대로)
+- 완료(2026-12-04): `SearchScreen.tsx` 717 → 337줄. 뗀 곳: `web/src/lib/search-results.ts`(adaptDrug·adaptHealthFood·healthFoodResults·결과 타입 + `groupSameName`을 healthfood-api에서 옮김, 83줄), `web/src/lib/use-search.ts`(검색 상태·검색 실행·바코드 결과 보이기·지우기 훅, 143줄), `web/src/components/SearchResults.tsx`(결과 목록 + 검색 위 안내 띠 `SearchNotices`), `HomeMedsCard.tsx`, `ConflictWarning.tsx`(`useConflictWarning` — `pairLabel`이 components에 있어 lib가 아닌 components에 둠). 계획에 없던 `SearchNotices`·`ConflictWarning`은 350줄을 넘어(415줄) 계획의 "넘으면 훅으로"에 따라 뗌. `check-search-results.mjs` 7건 추가(검사 8개). 안전망: 정부 서버 대신 고정 응답(가짜 의약품 3·영양제 4·DUR 금기 행)으로 12장면(홈, 검색 결과, 상세, 약 궁합 결과, 등록 뒤 금기 경고, 등록 후, 결과 없음, 서버 오류, 다시 찾기, 지우기, 바코드, TV 성분)을 고치기 전 2회 찍어 글자·픽셀이 같음을 확인한 뒤, 단계마다(5단계) 비교 → 글자 차이 0, 픽셀 차이 0. 바코드 숫자 넣기로 찾음/없음 따로 확인, 88 초점 검사 재실행 통과. 첫 JS 461.14kB(458→460→461, 88·89에서 +2.8kB).
 - 목표: `web/src/components/SearchScreen.tsx`가 350줄 아래(지금 717줄)이고 화면·동작이 전과 같다. 떼어 낸 `healthFoodResults`(옛 이름 뒤로, 같은 이름 묶기)를 검사가 덮고 `npm run check`에 들어간다.
 - 맥락: 코드 구조 P1 10번. 한 컴포넌트가 검색·바코드·등록·충돌 경고·결과·홈을 다 맡고, 최근 한 달 커밋 17번으로 가장 자주 바뀐다.
 - 변경할 파일:
