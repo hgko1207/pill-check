@@ -1,0 +1,312 @@
+{
+  "date": "2026-12-04",
+  "mode": "full",
+  "base": {
+    "branch": "fix/audit-p1-rest",
+    "commit": "1a53045"
+  },
+  "url": {
+    "screen": "http://127.0.0.1:5180/ (dev)",
+    "perf": "http://127.0.0.1:4191/ (preview), main :4192"
+  },
+  "areas": {
+    "기능": {
+      "score": 9.4,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "SearchScreen.tsx:22-23,305-319 바코드 화면 lazy",
+          "what": "바코드 화면 코드를 못 받으면 앱 전체가 오류 화면, 검색 상태 사라짐"
+        },
+        {
+          "grade": "P2",
+          "where": "DetailModal.tsx:276,462",
+          "what": "원문 구분 기호(|, ①) 노출"
+        }
+      ]
+    },
+    "디자인": {
+      "score": 8.8,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "App.css:917,953 케어 카드",
+          "what": "왼쪽 6px 색띠가 DESIGN.md Don't와 어긋남, 중립 카드 인디고 띠"
+        },
+        {
+          "grade": "P2",
+          "where": "SearchResults.tsx:79-86 검색 목록",
+          "what": "줄마다 진한 주 버튼이라 한 화면에 3~4개"
+        },
+        {
+          "grade": "P2",
+          "where": "ConflictWarning.tsx:29-46",
+          "what": "금기 창 \"내 약 보기\"가 빨간 위험 버튼"
+        },
+        {
+          "grade": "P2",
+          "where": "App.css:1439-1443, Toast.tsx:7",
+          "what": "토스트가 덮는 화면의 뒤로 버튼을 덮음"
+        }
+      ]
+    },
+    "사용성": {
+      "score": 8.5,
+      "nielsen": {
+        "total": 32,
+        "status": 3,
+        "language": 4,
+        "escape": 3,
+        "consistency": 3,
+        "prevention": 3,
+        "recognition": 4,
+        "efficiency": 3,
+        "minimal": 3,
+        "errors": 3,
+        "help": 3
+      },
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "SearchResults.tsx:81-86 약 궁합 대조 중",
+          "what": "스피너뿐, 글자·role=status 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "검색 줄 / 상세 아래 버튼",
+          "what": "같은 두 버튼 순서가 서로 반대"
+        },
+        {
+          "grade": "P2",
+          "where": "ResultSheet.tsx:279-324 약 궁합 결과(내 약 0개)",
+          "what": "이 약을 내 약에 등록 버튼 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "등록 순간 금기 대화상자",
+          "what": "성공 토스트와 금기 대화상자가 동시에 뜸"
+        },
+        {
+          "grade": "P2",
+          "where": "HomeMedsCard.tsx, App.tsx:156 홈 내 약 요약",
+          "what": "내 약 탭을 다녀오기 전까지 금기 짝이 있어도 중립"
+        },
+        {
+          "grade": "P2",
+          "where": "SearchResults.tsx:56-77",
+          "what": "시판 중단 제품이 목록에 표시 없이 나와 바로 등록됨 (점수 미반영)"
+        }
+      ]
+    },
+    "접근성": {
+      "score": 9.4,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "App.css:755-764 .dont-box__title",
+          "what": "라이트 빨간 주의 제목 명암비 4.34:1"
+        },
+        {
+          "grade": "P2",
+          "where": "ConflictWarning.tsx:46, RegisteredList.tsx:142-147, SearchScreen.tsx:122-124",
+          "what": "화면을 옮기거나 닫은 뒤 초점이 BODY"
+        }
+      ]
+    },
+    "화면 문구": {
+      "score": 8.5,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "ResultSheet·MedsDurNotice·ConflictWarning·DetailModal",
+          "what": "같은 병용금기를 함께/같이/확인 필요로 섞어 부름"
+        },
+        {
+          "grade": "P2",
+          "where": "MedsDurNotice.tsx:97",
+          "what": "오프라인으로 전부 못 받았는데 \"일부 약\", 원인 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "DetailModal.tsx:246",
+          "what": "저장된 시판 중단 약에 \"등록하기 전에\""
+        },
+        {
+          "grade": "P2",
+          "where": "ScanSheet.tsx:264-269 바코드 오류 화면",
+          "what": "다시 찾기/다시 찍기가 한 글자 차이"
+        },
+        {
+          "grade": "P2",
+          "where": "DetailModal.tsx:224,451",
+          "what": "ATC 코드·영업 허가 번호 노출"
+        }
+      ]
+    },
+    "코드 구조": {
+      "score": 8.5,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "MedsDurNotice.tsx:6,49, DetailModal.tsx:385, HomeMedsCard.tsx:7",
+          "what": "짝 이름 함수 복사, pairLabel은 방식이 달라 화면마다 다르게 보임"
+        },
+        {
+          "grade": "P2",
+          "where": "MedsDurNotice.tsx:40,112, ConflictWarning.tsx:18, RegisteredList.tsx:121",
+          "what": "충돌 거르기 복사 4곳, medKey 미사용"
+        },
+        {
+          "grade": "P2",
+          "where": "use-search.ts info, MedsDurNotice where, App.css 미사용 클래스·토큰, safe 단계",
+          "what": "안 쓰는 코드"
+        },
+        {
+          "grade": "P2",
+          "where": "web/src/lib/dialog.tsx:11-12",
+          "what": "lib가 컴포넌트를 import(규칙 위반)"
+        },
+        {
+          "grade": "P2",
+          "where": "web/src/components/FamilyPage.tsx:79-574",
+          "what": "컴포넌트 약 495줄"
+        },
+        {
+          "grade": "P2",
+          "where": "functions llm·nedrug·foodsafety·family",
+          "what": "Origin 목록·isAllowedOrigin 복사 (점수 미반영)"
+        },
+        {
+          "grade": "P2",
+          "where": "web/tsconfig.json include src",
+          "what": "web/functions가 타입체크 밖 (점수 미반영)"
+        },
+        {
+          "grade": "P2",
+          "where": "RegisteredList.tsx:130-148",
+          "what": "handleRemove try/catch 없음 (점수 미반영)"
+        }
+      ]
+    },
+    "주석과 문서": {
+      "score": 7.5,
+      "findings": [
+        {
+          "grade": "P1",
+          "where": "web/src/lib/db.ts:20-27",
+          "what": "DUR 캐시 주석이 itemSeq: 키를 current라 하지만 코드는 itemSeq-v2: 등을 쓰고 옛 키를 안 씀"
+        },
+        {
+          "grade": "P2",
+          "where": "med-name.ts:5",
+          "what": "글자를 안 바꾼다는 주석과 달리 띄어쓰기를 바꿈"
+        },
+        {
+          "grade": "P2",
+          "where": "dur.ts:13-17",
+          "what": "DurSet 주석에 odsn 빠짐"
+        },
+        {
+          "grade": "P2",
+          "where": "web/.env.example:26-29",
+          "what": "배포 안내가 Vercel 기준"
+        },
+        {
+          "grade": "P2",
+          "where": "DESIGN.md:263 등",
+          "what": "홈 2열 빠른 메뉴 타일 설명이 코드에 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "web/README.md:83",
+          "what": "DUR 시간 초과 제약이 plan 70 이후 낡음"
+        },
+        {
+          "grade": "P2",
+          "where": "web/src/lib/llm.ts:199-200",
+          "what": "DEV 전용 VITE 키 참조에 이유 주석 없음 (점수 미반영)"
+        }
+      ]
+    },
+    "테스트": {
+      "score": 8.8,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "ResultSheet.tsx:84-108",
+          "what": "내 약별 줄 상태 8갈래가 검사 밖"
+        },
+        {
+          "grade": "P2",
+          "where": "web/functions/api/family/[[path]].ts:632-847",
+          "what": "권한 로직 검사 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "CLAUDE.md 배포 명령, package.json build",
+          "what": "CI·git 훅 없음, 배포가 vite build만 돌림"
+        },
+        {
+          "grade": "P2",
+          "where": "web/package.json",
+          "what": "engines(Node 22.18+) 없음"
+        }
+      ]
+    },
+    "보안": {
+      "score": 8.8,
+      "findings": [
+        {
+          "grade": "P2",
+          "where": "web/functions/api/nedrug/[[path]].ts:57, foodsafety:57",
+          "what": "Origin 없는 요청 통과, 횟수 제한 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "web/functions/api/llm.ts:118,123",
+          "what": "Origin 없으면 임의 프롬프트로 Gemini 중계"
+        },
+        {
+          "grade": "P2",
+          "where": "운영 https://pill.hgko.dev/ (public/_headers 없음)",
+          "what": "CSP·frame-ancestors·HSTS 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "public/feasibility.html:80",
+          "what": "운영 실험 페이지가 unpkg 스크립트를 SRI 없이 부름"
+        }
+      ]
+    },
+    "성능": {
+      "score": 8.1,
+      "findings": [
+        {
+          "grade": "P1",
+          "where": "첫 화면 /, main.tsx:7 글꼴 조각, SearchScreen.tsx:189-195 미리 받기",
+          "what": "휴대폰 Lighthouse LCP 3.2~4.5초(14회 중 10회 4초 넘음), main과 같음"
+        },
+        {
+          "grade": "P2",
+          "where": "InstallHint.tsx",
+          "what": "웹 글꼴 교체로 CLS 0.217~0.25"
+        },
+        {
+          "grade": "P2",
+          "where": "FamilyPage.tsx:171-189,426",
+          "what": "가족 탭 대조 중 표시·실패 안내 없음"
+        },
+        {
+          "grade": "P2",
+          "where": "운영 /assets/*",
+          "what": "해시 파일 cache-control max-age=0"
+        }
+      ]
+    }
+  },
+  "total": 86,
+  "previous": {
+    "file": "20261130T1318Z-audit.json",
+    "total": 78
+  }
+}
