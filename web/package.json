@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
+    "check": "node ../scripts/gate-search/run-checks.mjs",
     "generate-pwa-assets": "pwa-assets-generator"
   },
   "dependencies": {
@@ -25,7 +26,7 @@
     "@vite-pwa/assets-generator": "^0.2.6",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "^5.7.2",
-    "vite": "^6.0.5",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^0.21.1"
   }
 }

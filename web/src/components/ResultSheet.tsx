@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronLeft, CircleHelp, Sparkles, TriangleAlert, X } from 'lucide-react'
 import type { InteractionResult, UnifiedSearchResult } from '../lib/types'
 import type { RegisteredMedication } from '../lib/db'
@@ -7,6 +7,7 @@ import { buildLLMPrompt } from '../lib/promptBuilder'
 import { friendlyError } from '../lib/errors'
 import { EFFICACY_SOURCE, medKey } from '../lib/dur-match'
 import { useBackClose } from '../lib/back-close'
+import { isTopModal, useModalFocus } from '../lib/modal-focus'
 
 const VERDICT_ICON = {
   danger: X,
@@ -35,6 +36,8 @@ export function ResultSheet({ result, product, registered, onClose, onCheckAnoth
   const [aiError, setAiError] = useState<string | null>(null)
   const [remaining, setRemaining] = useState<number>(LLM_DAILY_LIMIT)
   useBackClose(true, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef)
 
   useEffect(() => {
     setAiText(null)
@@ -45,7 +48,7 @@ export function ResultSheet({ result, product, registered, onClose, onCheckAnoth
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -124,7 +127,7 @@ export function ResultSheet({ result, product, registered, onClose, onCheckAnoth
     whoLevel === 'danger' ? '함께 드시면 안 되는 내 약' : sameOnly ? '같은 성분이 든 내 약' : '주의가 필요한 내 약'
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="result-title" ref={sheetRef}>
       <div className="sheet__body sheet__body--with-actions">
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>

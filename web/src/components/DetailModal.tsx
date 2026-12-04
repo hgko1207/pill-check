@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, CircleAlert, Clock, ExternalLink, HeartPulse, TriangleAlert } from 'lucide-react'
 import type { NedrugItem } from '../lib/types'
 import type { RegisteredMedication } from '../lib/db'
@@ -26,6 +26,7 @@ import {
   type DocNode,
 } from '../lib/xmlDoc'
 import { useBackClose } from '../lib/back-close'
+import { isTopModal, useModalFocus } from '../lib/modal-focus'
 import { splitMedName } from '../lib/med-name'
 
 /** 상세의 버튼. 검색 결과에서 열면 아래 고정 버튼(약 궁합 보기·등록), 내 약에서 열면 맨 아래 빼기 버튼 */
@@ -74,10 +75,12 @@ interface Props {
 /** 제품 상세: 화면 전체를 덮는 화면 (위에 뒤로 버튼) */
 export function DetailModal({ target, onClose }: Props) {
   useBackClose(target !== null, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef, target !== null)
   useEffect(() => {
     if (!target) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -94,7 +97,7 @@ export function DetailModal({ target, onClose }: Props) {
   const isDrug = target.kind === 'saved' ? target.med.kind === 'drug' : target.kind === 'drug'
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title" ref={sheetRef}>
       <div className={hasBar ? 'sheet__body sheet__body--with-actions' : 'sheet__body'}>
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>
@@ -399,8 +402,17 @@ function FullTextLink({ onOpen }: { onOpen: () => void }) {
 /** 식약처 원문 전체: 상세 위에 덮는 화면. 모든 항목을 펼친 채로 보여 준다 */
 function FullTextSheet({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   useBackClose(true, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="full-text-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="full-text-title" ref={sheetRef}>
       <div className="sheet__body">
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>

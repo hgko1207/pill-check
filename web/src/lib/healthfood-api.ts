@@ -12,6 +12,7 @@
 
 import { fetchWithTimeout, isTimeoutError } from './fetch-timeout'
 import { healthFoodQuery } from './search-query'
+import { normName } from './med-rules'
 
 // dev는 Vite 프록시, 배포본은 Cloudflare Pages Function(functions/api/foodsafety)이 같은 경로를 받아 키를 끼운다
 const BASE = '/api/foodsafety'
@@ -87,28 +88,6 @@ function insideParens(s: string, at: number): string {
     if (depth === 0) return s.slice(start, i)
   }
   return ''
-}
-
-/** 띄어쓰기·"(주)"·주식회사 표기를 뗀 이름 (제품명·업체명 비교용) */
-export const normName = (s: string | undefined) => (s ?? '').replace(/\s|\(주\)|주식회사|㈜/g, '')
-
-/**
- * 같은 제품명(띄어쓰기·"(주)"만 다름)을 하나로 묶는다. 제조 공장만 다른 신고가 여러 건이기 때문.
- * 대표는 최종 수정일이 가장 최근인 것, 순서는 처음 나온 순서.
- */
-export function groupSameName(items: HealthFoodItem[]): { item: HealthFoodItem; count: number }[] {
-  const groups = new Map<string, { item: HealthFoodItem; count: number }>()
-  for (const item of items) {
-    const key = normName(item.PRDLST_NM)
-    const g = groups.get(key)
-    if (!g) {
-      groups.set(key, { item, count: 1 })
-      continue
-    }
-    g.count++
-    if ((item.LAST_UPDT_DTM ?? '') > (g.item.LAST_UPDT_DTM ?? '')) g.item = item
-  }
-  return [...groups.values()]
 }
 
 /** 제품명으로 쇼핑몰 검색 페이지 주소 (가격 API 없음, docs/next-supplement-search.md) */

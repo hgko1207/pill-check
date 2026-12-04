@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronLeft, CircleAlert, Flashlight, FlashlightOff, Hash, ScanBarcode, Search } from 'lucide-react'
 import { BarcodeScanner, type TorchToggle } from './BarcodeScanner'
 import { useBackClose } from '../lib/back-close'
+import { isTopModal, useModalFocus } from '../lib/modal-focus'
 
 /** 바코드 조회 결과. 찾았으면 부르는 쪽이 이 화면을 닫고 결과를 보여 준다 */
 export type ScanOutcome =
@@ -38,10 +39,12 @@ export function ScanSheet({ onClose, onScan, onSearchByName }: Props) {
   const [manualError, setManualError] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
   useBackClose(true, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -125,7 +128,7 @@ export function ScanSheet({ onClose, onScan, onSearchByName }: Props) {
   })()
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="scan-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="scan-title" ref={sheetRef}>
       <div className="sheet__body">
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>

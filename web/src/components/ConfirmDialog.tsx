@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useBackClose } from '../lib/back-close'
+import { useModalFocus } from '../lib/modal-focus'
 
 interface Props {
   title: string
@@ -23,6 +24,8 @@ export function ConfirmDialog({
   const cancelBtnRef = useRef<HTMLButtonElement>(null)
   // 뒤로 가기 = 취소
   useBackClose(true, onCancel)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef, true, false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -43,7 +46,7 @@ export function ConfirmDialog({
   }, [onCancel])
 
   return (
-    <div className="dialog-scrim" onClick={onCancel}>
+    <div className="dialog-scrim" onClick={onCancel} ref={sheetRef}>
       <div
         className="dialog"
         role="alertdialog"

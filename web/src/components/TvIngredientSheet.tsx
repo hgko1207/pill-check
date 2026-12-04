@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { INGREDIENTS } from '../lib/ingredient-alias'
 import { useBackClose } from '../lib/back-close'
+import { isTopModal, useModalFocus } from '../lib/modal-focus'
 
 interface Props {
   onClose: () => void
@@ -11,9 +12,11 @@ interface Props {
 /** TV에서 들은 성분 찾기: 화면 전체를 덮는 화면. 성분 칩이 많아 홈 안에서 펼치면 아래 내용이 화면 밖으로 밀린다 */
 export function TvIngredientSheet({ onClose, onPick }: Props) {
   useBackClose(true, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -24,7 +27,7 @@ export function TvIngredientSheet({ onClose, onPick }: Props) {
   }, [onClose])
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="tv-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="tv-title" ref={sheetRef}>
       <div className="sheet__body">
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>

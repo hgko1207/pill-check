@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Eye, LogOut, Pill, Trash2 } from 'lucide-react'
 import { useBackClose } from '../lib/back-close'
+import { isTopModal, useModalFocus } from '../lib/modal-focus'
 import { useDialog } from '../lib/dialog'
 import { friendlyError } from '../lib/errors'
 import {
@@ -35,10 +36,12 @@ export function GroupManageSheet({ open, group, onClose, onChanged, onGone }: Pr
   const [relink, setRelink] = useState<CreatedInvite | null>(null)
 
   useBackClose(open, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef, open && !!group)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -190,7 +193,7 @@ export function GroupManageSheet({ open, group, onClose, onChanged, onGone }: Pr
   }
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="group-manage-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="group-manage-title" ref={sheetRef}>
       <div className="sheet__body">
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>

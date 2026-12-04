@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { useBackClose } from '../lib/back-close'
+import { isTopModal, useModalFocus } from '../lib/modal-focus'
 
 interface Props {
   open: boolean
@@ -10,10 +11,12 @@ interface Props {
 /** 사용법: 화면 전체를 덮는 화면 */
 export function GuideModal({ open, onClose }: Props) {
   useBackClose(open, onClose)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useModalFocus(sheetRef, open)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape' && isTopModal(sheetRef.current)) onClose()
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -26,7 +29,7 @@ export function GuideModal({ open, onClose }: Props) {
   if (!open) return null
 
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="guide-title" ref={sheetRef}>
       <div className="sheet__body">
         <div className="topbar">
           <button type="button" className="topbar__back" onClick={onClose}>
