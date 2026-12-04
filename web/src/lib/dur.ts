@@ -91,6 +91,27 @@ function pickRow(set: DurSet, r: unknown): unknown {
   return set === 'efcy' ? pickEfcy(r as EfcyRow) : pickOdsn(r as OdsnRow)
 }
 
+/**
+ * 식약처 DUR에 한꺼번에 보내는 요청 수 (plan.md 70). 내 약 20개면 금기·효능군 40건인데, 운영 중계로 동시 40건은
+ * 7~10건이 시간 초과(504), 6건씩은 0건이고 전체 시간은 1초쯤만 늘었다 (2026-12-04 22시 측정 3회)
+ */
+const DUR_MAX_CONCURRENT = 6
+let durActive = 0
+const durQueue: (() => void)[] = []
+
+/** 자리가 날 때까지 기다렸다 부른다. 끝나면 자리를 기다리던 요청에 바로 넘겨 6건을 넘지 않는다 */
+async function withDurSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (durActive < DUR_MAX_CONCURRENT) durActive++
+  else await new Promise<void>((resolve) => durQueue.push(resolve))
+  try {
+    return await fn()
+  } finally {
+    const next = durQueue.shift()
+    if (next) next()
+    else durActive--
+  }
+}
+
 async function fetchDurPage(set: DurSet, itemSeq: string, pageNo: number): Promise<{ items: unknown[]; total: number }> {
   const url =
     `${DUR_BASE}/${OPERATION[set]}` +
@@ -99,11 +120,15 @@ async function fetchDurPage(set: DurSet, itemSeq: string, pageNo: number): Promi
     `&numOfRows=${DUR_PAGE_SIZE}` +
     `&pageNo=${pageNo}`
 
-  // 시간 초과도 그대로 실패로 둔다: checkInteraction이 그 품목을 "확인 못 함"으로 보여 준다
-  const res = await fetchWithTimeout(url)
-  if (!res.ok) throw new Error(`DUR API 응답 오류 (${res.status})`)
+  // 시간 제한은 자리를 얻은 뒤부터 센다: 차례를 기다리다 시간 초과가 되지 않게
+  const json = await withDurSlot(async () => {
+    // 시간 초과도 그대로 실패로 둔다: checkInteraction이 그 품목을 "확인 못 함"으로 보여 준다
+    const res = await fetchWithTimeout(url)
+    if (!res.ok) throw new Error(`DUR API 응답 오류 (${res.status})`)
+    return res.json()
+  })
   // 결과 코드가 정상이 아니면 던진다: 실패한 품목은 캐시에 남지 않고 "확인 못 함"이 된다 (plan.md 60)
-  return parseDurPage<unknown>(await res.json())
+  return parseDurPage<unknown>(json)
 }
 
 /** 모든 쪽을 받는다: 첫 쪽의 totalCount로 나머지 쪽을 병렬로 */
