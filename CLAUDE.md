@@ -32,8 +32,8 @@
 
 1. 타입체크: `npm --prefix web run typecheck` (`tsc --noEmit`, `web/src`만 대상 — `web/functions/`는 검사 안 됨)
 2. 빌드: `npm --prefix web run build`
-3. 검사 스크립트: `npm --prefix web run check` (Node 22.18 이상, 네트워크 없이). `scripts/gate-search/run-checks.mjs`가 `check-*.mjs` 7개(검색어, 약 이름, 한눈에 보기, DUR 응답·대조 상태·효능군, 판정 `check-judge`)를 돌리고 하나라도 실패하면 exit 1. 새 검사는 그 파일의 `CHECKS` 목록에 넣는다. (`check-ingredients`·`check-overlap`은 git에 없는 `scripts/gate-search/data/`가, `check-dur`는 식약처 키와 네트워크가 필요해 뺀다)
-- 린트와 테스트 러너는 없다. 검사 스크립트는 `web/src/lib/`의 순수 모듈(`dur-match.ts`, `dur-judge.ts`, `med-rules.ts` 등)을 Node로 바로 import하므로, 이런 모듈은 fetch·DB를 쓰지 않고 다른 모듈을 `.ts` 확장자를 붙여 import한다. 화면 동작 확인은 `npm --prefix web run dev` 후 브라우저/폰에서 한다.
+3. 검사 스크립트: `npm --prefix web run check` (Node 22.18 이상, 네트워크 없이). `scripts/gate-search/run-checks.mjs`가 `check-*.mjs` 8개(검색어, 약 이름, 한눈에 보기, DUR 응답·대조 상태·효능군, 판정 `check-judge`, 검색 결과 변환 `check-search-results`)를 돌리고 하나라도 실패하면 exit 1. 새 검사는 그 파일의 `CHECKS` 목록에 넣는다. (`check-ingredients`·`check-overlap`은 git에 없는 `scripts/gate-search/data/`가, `check-dur`는 식약처 키와 네트워크가 필요해 뺀다)
+- 린트와 테스트 러너는 없다. 검사 스크립트는 `web/src/lib/`의 순수 모듈(`dur-match.ts`, `dur-judge.ts`, `med-rules.ts`, `search-results.ts` 등)을 Node로 바로 import하므로, 이런 모듈은 fetch·DB를 쓰지 않고 다른 모듈을 `.ts` 확장자를 붙여 import한다. 화면 동작 확인은 `npm --prefix web run dev` 후 브라우저/폰에서 한다.
 
 ## 원칙
 
