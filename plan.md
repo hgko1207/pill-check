@@ -34,7 +34,8 @@
 > - 덮는 화면 `aria-modal` 10곳. 상세·사용법은 `.app__main` 밖, 약 궁합 결과·바코드·TV 성분은 `SearchScreen` 안(=`.app__main` 안)이라 `.app__main` 하나에 `inert`를 걸면 화면 자신도 막힌다 → 화면에서 위로 올라가며 형제에만 건다.
 > - `SearchScreen.tsx` 717줄: 순수 함수(`adaptDrug`·`adaptHealthFood`·`healthFoodResults` 64-104, `groupSameName`은 `healthfood-api.ts:99`), 상태 16개, 결과 줄(`renderResult` 383-442), 홈 요약 카드(`HomeMedsCard`·`homePairName` 658-717).
 
-### [ ] 86. vite를 취약하지 않은 버전으로 (6.4.6)
+### [x] 86. vite를 취약하지 않은 버전으로 (6.4.6)
+- 완료(2026-12-04): vite 6.4.2 → 6.4.6(`web/package.json` `^6.4.6`). `npm audit`에서 GHSA-fx2h-pf6j-xcff 사라짐. 남은 audit 17건은 모두 개발·빌드 도구(직접 의존 `vite-plugin-pwa`·`@vite-pwa/assets-generator`는 2.0 메이저가 필요, 나머지는 `npm audit fix`로 되는 하위 의존: cross-spawn, postcss, nanoid, terser, source-map-js 등) — 범위 밖이라 목록만. typecheck·build(첫 JS 458.35kB 그대로)·검사 6개 통과, dev(6.4.6) 헤드리스 홈 정상·콘솔 오류 0.
 - 목표: `web/package-lock.json`의 vite가 6.4.6이고 `npm --prefix web audit`에 GHSA-fx2h-pf6j-xcff가 나오지 않는다. dev(`--host`), build, preview가 전처럼 돈다.
 - 맥락: 점검 보안 P1 9번. vite 6.4.2 + `vite --host`(LAN 노출)가 Windows `server.fs.deny` 우회 범위라 같은 와이파이에서 `web/.env` 키를 읽힐 수 있다.
 - 변경할 파일: `web/package.json`(vite `^6.4.6`), `web/package-lock.json`
