@@ -153,8 +153,8 @@ html, body {
   padding: 0;
   background: var(--pc-bg);
   color: var(--pc-text);
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
-    'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  /* 처음 방문은 시스템 글꼴로 첫 화면을 그리고, 그 뒤 data-font로 Pretendard를 켠다 (plan.md 91, main.tsx) */
+  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
   font-size: var(--fs-body);
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
@@ -167,6 +167,12 @@ html, body {
 }
 
 h1, h2, h3, h4 { text-wrap: balance; }
+html[data-font='pretendard'],
+html[data-font='pretendard'] body {
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
+
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 img, svg { display: block; }
