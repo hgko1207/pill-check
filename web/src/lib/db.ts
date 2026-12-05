@@ -17,13 +17,14 @@ export interface RegisteredMedication {
 }
 
 /**
- * DUR API 영구 캐시
- * - V3: id='sample' 단일 row (1000건 샘플) — deprecated
- * - V4: id='itemSeq:XXXX' 등록약별 row (정확한 DUR 매칭) — current
+ * DUR API 영구 캐시 (24시간). 키는 lib/dur.ts `cacheKey`가 만든다:
+ * - 병용금기 `itemSeq-v2:<품목코드>` (모든 쪽을 받아 매칭 칸만 남김)
+ * - 효능군중복 `efcy-v1:<품목코드>`, 노인주의 `odsn-v1:<품목코드>`
+ * 예전 행은 남아 있을 수 있지만 읽지 않는다: V3 `sample`(1000건 샘플), V4 시절 `itemSeq:<품목코드>`(1쪽만 받아 잘림)
  */
 export interface DurCacheRow {
-  id: string // 'itemSeq:1234' 형식
-  data: unknown // DurTabooItem[] (lib/dur.ts)
+  id: string // 위 키 형식
+  data: unknown // 매칭에 쓰는 칸만 남긴 행 배열 (lib/dur.ts pick·pickEfcy·pickOdsn)
   fetchedAt: number
 }
 

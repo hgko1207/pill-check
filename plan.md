@@ -61,7 +61,8 @@
 - 안 하는 것: C(시스템 글꼴로 바꾸기), 글꼴 조각을 직접 다시 만들기, JS 더 나누기
 - 멈춤 조건: A로도 LCP가 4초 아래로 안 내려가면 측정 결과를 보이고 다음 방법(JS 더 나누기 등)을 묻는다. A에서 CLS가 지금보다 나빠지면 B를 함께 하고, 그래도 나쁘면 묻는다.
 
-### [ ] 92. db.ts 캐시 주석을 지금 키 형식으로
+### [x] 92. db.ts 캐시 주석을 지금 키 형식으로
+- 완료(2026-12-05): `web/src/lib/db.ts` `DurCacheRow` 주석을 `dur.ts cacheKey`의 키(`itemSeq-v2:`, `efcy-v1:`, `odsn-v1:`)와 "옛 `sample`·`itemSeq:` 행은 읽지 않음"으로, 없는 타입 `DurTabooItem` 대신 실제 저장 형식으로. 코드 줄은 그대로(줄 끝 주석만), `this.version` 블록 안 건드림. typecheck 통과.
 - 목표: `web/src/lib/db.ts:18-27` 주석이 `web/src/lib/dur.ts`의 `cacheKey`(병용금기 `itemSeq-v2:`, 효능군 `efcy-v1:`, 노인주의 `odsn-v1:`)와 "옛 `itemSeq:` 행은 쓰지 않음"을 말하고, 없는 타입 `DurTabooItem` 언급이 사라진다.
 - 맥락: 점검 주석과 문서 P1. 고칠 수 없는 스키마 파일이라 다음 마이그레이션을 이 주석으로 짜면 틀린다.
 - 변경할 파일: `web/src/lib/db.ts` — 주석만(`this.version(N)` 블록과 코드는 그대로)
