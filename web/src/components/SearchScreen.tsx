@@ -186,12 +186,21 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
   const showHome = results === null && !loading
 
-  // 첫 화면이 그려진 뒤 한가할 때 바코드 화면을 미리 받아 둔다: 처음 누를 때 기다림을 줄인다 (첫 화면 속도에는 영향 없음)
+  // 첫 화면이 다 뜬 뒤(load + 2초, 그 뒤 한가할 때) 바코드 화면을 미리 받아 둔다: 처음 누를 때 기다림을 줄인다.
+  // 한가할 때만 기다리면 첫 화면 전에 돌아 101kB가 첫 화면 경로에 끼었다 (plan.md 90, Lighthouse 휴대폰)
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number }
     const prefetch = () => void loadScanSheet().catch(() => {})
-    if (w.requestIdleCallback) w.requestIdleCallback(prefetch)
-    else window.setTimeout(prefetch, 3000)
+    let timer = 0
+    const schedule = () => {
+      timer = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(prefetch) : prefetch()), 2000)
+    }
+    if (document.readyState === 'complete') schedule()
+    else window.addEventListener('load', schedule, { once: true })
+    return () => {
+      window.removeEventListener('load', schedule)
+      window.clearTimeout(timer)
+    }
   }, [])
 
   return (
