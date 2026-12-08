@@ -5,7 +5,7 @@ import type { RegisteredMedication } from '../lib/db'
 import { generateExplanation, getRemainingQuota, LLM_DAILY_LIMIT } from '../lib/llm'
 import { buildLLMPrompt } from '../lib/promptBuilder'
 import { friendlyError } from '../lib/errors'
-import { EFFICACY_SOURCE, medKey } from '../lib/dur-match'
+import { EFFICACY_SOURCE, isSameProduct, medKey } from '../lib/dur-match'
 import { useBackClose } from '../lib/back-close'
 import { isTopModal, useModalFocus } from '../lib/modal-focus'
 
@@ -85,7 +85,7 @@ export function ResultSheet({ result, product, registered, onClose, onCheckAnoth
   type RowState = 'danger' | 'warn' | 'same' | 'unchecked' | 'none' | 'nosame' | 'na' | 'self'
   const sharedOf = (med: RegisteredMedication) => result.overlap?.[medKey({ kind: med.kind, id: med.itemSeq })]
   const stateOf = (med: RegisteredMedication): RowState => {
-    if (med.kind === product.kind && med.itemSeq === product.id) return 'self'
+    if (isSameProduct({ kind: med.kind, id: med.itemSeq, name: med.itemName }, product)) return 'self'
     const hits = details.filter((d) => d.registeredMedName === med.itemName)
     if (hits.some((d) => d.severity === 'danger')) return 'danger'
     if (hits.length > 0) return 'warn'

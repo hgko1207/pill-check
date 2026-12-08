@@ -15,15 +15,26 @@ export function matchBarcode<T extends { BAR_CODE?: string }>(items: T[], code: 
 }
 
 /**
- * 이미 내 약에 있는 제품인가. 품목코드가 같으면 같은 제품이고, 영양제는 같은 제품명(공장만 다른 신고)도
- * 같은 제품으로 본다 — 옛 등록분은 itemSeq가 허가일자라 품목코드로는 못 잡는다.
+ * 같은 제품인가 (plan.md 99). 이미 내 약에 있는지, 약 궁합에서 자기 자신과 비교하지 않을지 모두 이 규칙을 쓴다.
+ * 종류가 같고 품목코드가 같으면 같은 제품이고, 영양제는 같은 제품명(공장만 다른 신고)도 같은 제품으로 본다 —
+ * 2026-11-11 전 등록분은 번호가 허가일자이고, 대표 신고번호가 바뀌기도 해서 번호로는 못 잡는다.
  */
+export function isSameProduct(
+  a: { kind: string; id: string; name: string },
+  b: { kind: string; id: string; name: string },
+): boolean {
+  if (a.kind !== b.kind) return false
+  if (a.id !== '' && a.id === b.id) return true
+  if (a.kind !== 'healthfood') return false
+  const name = normName(a.name)
+  return name !== '' && name === normName(b.name)
+}
+
+/** 이미 내 약에 있는 제품인가 (등록 전에 막는다) */
 export function isDuplicateMed(
   list: { kind: string; itemSeq: string; itemName: string }[],
   med: { kind: string; itemSeq: string; itemName: string },
 ): boolean {
-  if (list.some((m) => m.itemSeq === med.itemSeq)) return true
-  if (med.kind !== 'healthfood') return false
-  const name = normName(med.itemName)
-  return list.some((m) => m.kind === 'healthfood' && normName(m.itemName) === name)
+  const side = (m: typeof med) => ({ kind: m.kind, id: m.itemSeq, name: m.itemName })
+  return list.some((m) => isSameProduct(side(m), side(med)))
 }

@@ -1,12 +1,17 @@
 /**
  * DUR 병용금기 행과 "내 약 + 확인 제품"을 맞춰 충돌을 찾는 순수 함수.
- * import 없이 둔다: scripts/gate-search/check-dur.mjs가 Node로 바로 읽는다.
+ * fetch·DB 없이 둔다: scripts/gate-search/check-*.mjs가 Node로 바로 읽는다(그래서 다른 모듈은 `.ts`를 붙여 import한다).
  *
  * 식약처 getUsjntTabooInfoList03 응답 구조 (2026-11-12 실제 응답으로 확인):
  * - 한 행은 "제품 A × 제품 B" 한 쌍이다. A는 ITEM_SEQ, INGR_KOR_NAME, MAIN_INGR 칸.
  * - 상대 B는 MIXTURE_ITEM_SEQ, MIXTURE_INGR_KOR_NAME, MIXTURE_MAIN_INGR("[M089710]심바스타틴") 칸.
  * - MIX_INGR는 대부분 비어 있고, 복합제일 때 A 자기 쪽 성분이다. 상대로 쓰면 안 된다.
  */
+
+import { isSameProduct } from './med-rules.ts'
+
+/** 같은 제품인가: 규칙은 med-rules.ts 한 곳에 둔다 (plan.md 99) */
+export { isSameProduct }
 
 export interface DurRow {
   DUR_SEQ?: string
@@ -56,10 +61,6 @@ export interface DurConflict {
   prohbtContent?: string
 }
 
-/** 같은 제품인가 (이미 등록한 제품을 다시 확인할 때 자기 자신과 비교하지 않는다) */
-export function isSameProduct(a: DurSide, b: DurSide): boolean {
-  return a.kind === b.kind && a.id !== '' && a.id === b.id
-}
 
 /**
  * 내 약 하나를 확인 제품과 비교할 자료가 있었는가.
