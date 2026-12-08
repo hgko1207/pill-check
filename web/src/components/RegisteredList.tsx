@@ -10,7 +10,8 @@ import { useDialog } from '../lib/dialog'
 import { friendlyError } from '../lib/errors'
 import { getDrugBySeq } from '../lib/nedrug-api'
 import { getHealthFoodByReportNo } from '../lib/healthfood-api'
-import { findConflictsAmong, type AmongResult } from '../lib/dur'
+import { conflictsOf, findConflictsAmong, type AmongResult } from '../lib/dur'
+import { medKey } from '../lib/dur-match'
 import { MedBadge, MedsDurNotice, type AmongStatus } from './MedsDurNotice'
 import { splitMedName } from '../lib/med-name'
 import type { DetailActions, DetailCaution, DetailTarget } from './DetailModal'
@@ -118,9 +119,8 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
 
   /** 이 약과 부딪치는 다른 내 약 (내 약끼리 대조 결과에서). 대조 전이면 빈 목록 */
   function cautionsFor(med: RegisteredMedication): DetailCaution[] {
-    const key = `${med.kind}:${med.itemSeq}`
-    return (dur?.conflicts ?? [])
-      .filter((c) => c.aKey === key || c.bKey === key)
+    const key = medKey({ kind: med.kind, id: med.itemSeq })
+    return conflictsOf(dur?.conflicts, { kind: med.kind, id: med.itemSeq })
       .map((c) => ({ severity: c.severity, otherName: c.aKey === key ? c.bName : c.aName, group: c.group }))
   }
 

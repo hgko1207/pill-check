@@ -220,6 +220,12 @@ export interface PairConflict {
   group?: string
 }
 
+/** 이 약이 걸린 짝만 (내 약 줄 배지·상세 주의 카드·등록 뒤 경고). 대조 전(undefined)이면 빈 목록 */
+export function conflictsOf(conflicts: PairConflict[] | undefined, med: { kind: string; id: string }): PairConflict[] {
+  const key = medKey(med)
+  return conflicts?.filter((c) => c.aKey === key || c.bKey === key) ?? []
+}
+
 export interface AmongResult {
   conflicts: PairConflict[]
   /** 자료를 받지 못해 다른 약과 대조하지 못한 약 수 */

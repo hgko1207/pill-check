@@ -1,13 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import type { RegisteredMedication } from '../lib/db'
 import type { AmongResult } from '../lib/dur'
-import { splitMedName } from '../lib/med-name'
-
-/** 짝 이름: 성분 괄호를 빼고 이름과 용량 */
-function homePairName(full: string): string {
-  const p = splitMedName(full)
-  return p.dose ? `${p.name} ${p.dose}` : p.name
-}
+import { shortMedName, splitMedName } from '../lib/med-name'
 
 /**
  * 홈 내 약 요약 (시안 E ①): 누르면 내 약 탭. 내 약 탭이 이미 계산한 대조 결과가 있을 때만 짝을 보인다 —
@@ -41,14 +35,14 @@ export function HomeMedsCard({
     <button type="button" className={`care-card care-card--${tone} home-meds`} onClick={() => onShowMeds?.()}>
       <span className="home-meds__title">
         {tone === 'danger'
-          ? `내 약 ${registered.length}개 중 같이 드시면 안 되는 짝 ${pairCount}개`
+          ? `내 약 ${registered.length}개 중 함께 드시면 안 되는 짝 ${pairCount}개`
           : tone === 'warn'
             ? `내 약 ${registered.length}개 중 같은 종류 겹침 ${pairCount}개`
             : `내 약 ${registered.length}개`}
       </span>
       {shown ? (
         <span className="home-meds__pair">
-          {homePairName(shown.aName)} + {homePairName(shown.bName)}
+          {shortMedName(shown.aName)} + {shortMedName(shown.bName)}
           {pairCount > 1 && ` 외 ${pairCount - 1}개`}
         </span>
       ) : (

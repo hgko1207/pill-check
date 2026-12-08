@@ -3,7 +3,7 @@
 // 기대 문구는 화면에 나가는 문구 그대로다: 문구를 바꾸면 여기도 같이 바꾼다.
 // Node 22.18+/24 (타입 제거로 .ts를 바로 import).
 // 실행: node scripts/gate-search/check-judge.mjs   → 기대와 다르면 exit 1
-import { judgeBeforeFetch, judgeWithMeds, pairsAmong, querySeqsFor } from '../../web/src/lib/dur-judge.ts'
+import { conflictsOf, judgeBeforeFetch, judgeWithMeds, pairsAmong, querySeqsFor } from '../../web/src/lib/dur-judge.ts'
 import { isDuplicateMed, matchBarcode } from '../../web/src/lib/med-rules.ts'
 
 let failed = 0
@@ -137,6 +137,13 @@ expect(
 const amongPartial = pairsAmong([norvir, simva, tylenol].map(side), got({ taboo: [norvir, simva], rows: [tabooRow] }))
 expect('내 약끼리: 못 받은 약 수', amongPartial.unchecked, 1)
 expect('내 약끼리: 받은 짝의 빨강은 그대로', amongPartial.conflicts.map((c) => c.severity), ['danger'])
+expect(
+  '이 약이 걸린 짝만 (부루펜)',
+  conflictsOf(among.conflicts, side(ibu)).map((c) => [c.aName, c.bName]),
+  [['노비르정', '부루펜정200밀리그램'], ['심바로드정20밀리그램', '부루펜정200밀리그램']],
+)
+expect('걸린 짝 없음', conflictsOf(among.conflicts, side(luteinA)), [])
+expect('대조 전이면 빈 목록', conflictsOf(undefined, side(ibu)), [])
 
 // 13) 바코드: 찍은 번호가 그대로 있는 것만 (식약처는 일부만 같아도 돌려준다)
 const items = [

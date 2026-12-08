@@ -1,8 +1,8 @@
-import { findConflictsAmong } from '../lib/dur'
+import { conflictsOf, findConflictsAmong } from '../lib/dur'
 import { useDialog } from '../lib/dialog'
 import type { RegisteredMedication } from '../lib/db'
 import type { UnifiedSearchResult } from '../lib/types'
-import { pairLabel } from './MedsDurNotice'
+import { pairLabel } from '../lib/med-name'
 
 /** 등록 뒤 충돌 경고 (plan.md 89, SearchScreen.tsx에서 옮김). 돌려주는 함수를 등록이 끝난 뒤 부른다 */
 export function useConflictWarning(onShowMeds?: () => void) {
@@ -15,12 +15,11 @@ export function useConflictWarning(onShowMeds?: () => void) {
    */
   async function warnConflictsWith(item: UnifiedSearchResult, list: RegisteredMedication[]) {
     if (list.length < 2) return
-    const key = `${item.kind}:${item.id}`
     let pairs: string[]
     try {
       const { conflicts } = await findConflictsAmong(list)
-      pairs = conflicts
-        .filter((c) => c.severity === 'danger' && (c.aKey === key || c.bKey === key))
+      pairs = conflictsOf(conflicts, item)
+        .filter((c) => c.severity === 'danger')
         .map((c) => pairLabel(c.aName, c.bName))
     } catch {
       return

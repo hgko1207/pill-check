@@ -1,7 +1,7 @@
 // 의약품 이름 세 줄 나누기(web/src/lib/med-name.ts) 검증 (plan.md 75). 네트워크와 키가 필요 없다.
 // 이름은 2026-11-29 운영 중계로 받은 실제 허가 이름. Node 22.18+ (타입 제거로 .ts를 바로 import).
 // 실행: node scripts/gate-search/check-med-name.mjs   → 기대와 다르면 exit 1
-import { splitMedName } from '../../web/src/lib/med-name.ts'
+import { pairLabel, shortMedName, splitMedName } from '../../web/src/lib/med-name.ts'
 
 let failed = 0
 function expect(full, want) {
@@ -30,6 +30,21 @@ expect('디낙스정50밀리그램 (디클로페낙나트륨)', { name: '디낙�
 expect('피알황산마그네슘수화물주100mg(황산마그네슘수화물)', { name: '피알황산마그네슘수화물주', dose: '100mg', ingredient: '황산마그네슘수화물' })
 expect('자누비아정100밀리그램(시타글립틴인산염수화물)', { name: '자누비아정', dose: '100밀리그램', ingredient: '시타글립틴인산염수화물' })
 expect('판콜아이시럽(덱시부프로펜)', { name: '판콜아이시럽', ingredient: '덱시부프로펜' })
+
+// 짝 안내 이름 (plan.md 94): 여러 화면이 같은 모양으로
+function expectText(label, got, want) {
+  const ok = got === want
+  if (!ok) failed++
+  console.log(`${ok ? 'OK  ' : 'FAIL'} ${label} → ${got}${ok ? '' : `
+     기대 ${want}`}`)
+}
+expectText('짧은 이름', shortMedName('심바로드정20밀리그램(심바스타틴)'), '심바로드정 20밀리그램')
+expectText('용량 없으면 이름만', shortMedName('노비르정(리토나비르)'), '노비르정')
+expectText('짝: 받침 있으면 과', pairLabel('심바로드정20밀리그램(심바스타틴)', '노비르정(리토나비르)'), '심바로드정 20밀리그램과 노비르정')
+expectText('짝: 괄호 성분 빼기', pairLabel('노비르정', '제일와파린정(와파린나트륨)'), '노비르정과 제일와파린정')
+expectText('짝: 시럽', pairLabel('판콜아이시럽', '게보린정'), '판콜아이시럽과 게보린정')
+expectText('짝: 한글로 안 끝나면 +', pairLabel('비타민D', '루테인'), '비타민D + 루테인')
+expectText('짝: 받침 없으면 와', pairLabel('홍삼 진액 스틱 라이프', '루테인'), '홍삼 진액 스틱 라이프와 루테인')
 
 console.log(failed === 0 ? '\n모두 통과' : `\n실패 ${failed}건`)
 process.exit(failed === 0 ? 0 : 1)

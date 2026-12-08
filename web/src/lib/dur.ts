@@ -264,6 +264,7 @@ async function compareWithMeds(
 }
 
 export type { AmongResult, PairConflict } from './dur-judge'
+export { conflictsOf } from './dur-judge'
 
 /**
  * 한 사람의 약 목록 안에서 서로 부딪치는 짝을 찾는다 (가족 탭 plan.md 56, 내 약 탭 plan.md 61).

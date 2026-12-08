@@ -49,3 +49,22 @@ export function splitMedName(full: string): MedNameParts {
 
   return { name: rest || full.trim(), dose, ingredient, notes }
 }
+
+/** 짝 안내에 쓰는 짧은 이름: 성분 괄호를 빼고 이름과 용량 ("심바로드정20밀리그램(심바스타틴)" → "심바로드정 20밀리그램") */
+export function shortMedName(full: string): string {
+  const p = splitMedName(full)
+  return p.dose ? `${p.name} ${p.dose}` : p.name
+}
+
+/** 이름 뒤 '와'/'과' (받침 있으면 '과'). 한글로 끝나지 않으면 ' +' */
+export function andParticle(name: string): string {
+  const code = name.charCodeAt(name.length - 1) - 0xac00
+  if (code < 0 || code > 11171) return ' +'
+  return code % 28 === 0 ? '와' : '과'
+}
+
+/** 짝 한 줄: "A와 B" (짧은 이름) */
+export function pairLabel(aName: string, bName: string): string {
+  const a = shortMedName(aName)
+  return `${a}${andParticle(a)} ${shortMedName(bName)}`
+}

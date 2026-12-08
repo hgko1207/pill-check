@@ -27,7 +27,7 @@ import {
 } from '../lib/xmlDoc'
 import { useBackClose } from '../lib/back-close'
 import { isTopModal, useModalFocus } from '../lib/modal-focus'
-import { splitMedName } from '../lib/med-name'
+import { shortMedName, splitMedName } from '../lib/med-name'
 
 /** 상세의 버튼. 검색 결과에서 열면 아래 고정 버튼(약 궁합 보기·등록), 내 약에서 열면 맨 아래 빼기 버튼 */
 export interface DetailActions {
@@ -353,7 +353,7 @@ function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
           <ul className="care-card__list">
             {danger.map((c) => (
               <li key={c.otherName}>
-                <b>{shortName(c.otherName)}</b>
+                <b>{shortMedName(c.otherName)}</b>
               </li>
             ))}
           </ul>
@@ -369,7 +369,7 @@ function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
           <ul className="care-card__list">
             {warn.map((c) => (
               <li key={c.otherName}>
-                <b>{shortName(c.otherName)}</b>
+                <b>{shortMedName(c.otherName)}</b>
                 {c.group && ` (${c.group})`}
               </li>
             ))}
@@ -379,12 +379,6 @@ function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
       )}
     </>
   )
-}
-
-/** 주의 카드의 짝 이름: 성분 괄호를 빼고 이름과 용량만 ("써스펜8시간이알서방정 650밀리그램") */
-function shortName(full: string): string {
-  const p = splitMedName(full)
-  return p.dose ? `${p.name} ${p.dose}` : p.name
 }
 
 /** 원문 전체는 접지 않고 따로 여는 화면으로 (시안 E: 꼭 볼 내용은 펼쳐 두고, 긴 원문만 분리) */
