@@ -14,6 +14,7 @@ const DUR_CACHE_TTL_MS = 24 * 60 * 60 * 1000 // 24h — DUR 데이터는 자주 
  * 받는 DUR 자료 종류 (같은 서비스 DURPrdlstInfoService03, 품목코드로 거른다)
  * - taboo: 병용금기. 한 행이 "제품 A × 제품 B" 짝
  * - efcy: 효능군중복. 약 하나에 효능군·계열이 붙는다 (plan.md 64)
+ * - odsn: 노인주의. 약 하나에 65세 이상 주의 내용이 붙는다 (약 궁합 결과, plan.md 65)
  */
 type DurSet = 'taboo' | 'efcy' | 'odsn'
 const OPERATION: Record<DurSet, string> = {
@@ -264,6 +265,7 @@ async function compareWithMeds(
 }
 
 export type { AmongResult, PairConflict } from './dur-judge'
+export { conflictsOf } from './dur-judge'
 
 /**
  * 한 사람의 약 목록 안에서 서로 부딪치는 짝을 찾는다 (가족 탭 plan.md 56, 내 약 탭 plan.md 61).

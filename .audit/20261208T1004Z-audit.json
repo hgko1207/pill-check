@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-08",
+  "mode": "full",
+  "base": { "branch": "fix/audit-p2", "commit": "90b43ee" },
+  "areas": {
+    "기능": { "score": 9.4, "findings": [
+      { "grade": "P2", "where": "web/src/lib/use-search.ts:94-107, SearchResults.tsx:150", "what": "바코드 결과에 찾지 않은 영양제 0개 표시" },
+      { "grade": "P2", "where": "web/index.html:7", "what": "apple-mobile-web-app-capable deprecated 콘솔 경고" } ] },
+    "디자인": { "score": 8.8, "findings": [
+      { "grade": "P2", "where": "web/src/App.css:916-919,952", "what": "케어 카드 왼쪽 색띠" },
+      { "grade": "P2", "where": "web/src/components/SearchResults.tsx:79-99", "what": "목록 줄마다 진한 주 버튼" },
+      { "grade": "P2", "where": "web/src/components/ConflictWarning.tsx:41-43", "what": "금기 창 내 약 보기가 빨간 위험 버튼" },
+      { "grade": "P2", "where": "SearchResults.tsx:74, DetailModal.tsx:237", "what": "시판 중단 색이 목록 노랑·상세 빨강" } ] },
+    "사용성": { "score": 8.8, "nielsen": 32, "findings": [
+      { "grade": "P2", "where": "SearchResults.tsx:79-99, DetailModal.tsx:132-150", "what": "목록·상세 버튼 순서 반대" },
+      { "grade": "P2", "where": "dur-judge.ts:47-52, ResultSheet.tsx:62", "what": "내 약 0개 결과에 등록 버튼 없음" },
+      { "grade": "P2", "where": "SearchNotices, errors.ts:19", "what": "쓸 수 없는 글자 오류에 다시 찾기" },
+      { "grade": "P2", "where": "영양제 검색 결과", "what": "전량수출용 제품이 결과 차지" } ] },
+    "접근성": { "score": 8.4, "findings": [
+      { "grade": "P1", "where": "web/src/App.css:378, :109", "what": "다크 모드 주 버튼 누른 뒤 hover 남아 글자 대비 1.86:1" },
+      { "grade": "P2", "where": "web/src/lib/auth.ts:106-115", "what": "Google 로그인 버튼 40px" },
+      { "grade": "P2", "where": "web/src/components/ConfirmDialog.tsx:41", "what": "키보드로 연 확인 창 첫 초점 테두리 안 보임" } ] },
+    "화면 문구": { "score": 8.5, "findings": [
+      { "grade": "P2", "where": "web/src/components/DetailModal.tsx:246", "what": "시판 중단 사유 원문 노출" },
+      { "grade": "P2", "where": "SearchScreen.tsx:291, TvIngredientSheet.tsx:40, ScanSheet.tsx", "what": "같은 기능 다른 이름" },
+      { "grade": "P2", "where": "ScanSheet.tsx 오류 화면", "what": "다시 찾기/다시 찍기" },
+      { "grade": "P2", "where": "ConflictWarning, MedsDurNotice, ResultSheet", "what": "짝 표기·권고 문장이 화면마다 다름" },
+      { "grade": "P2", "where": "web/src/lib/llm.ts:178-181", "what": "AI 해설 서버 오류 일반 문구" } ] },
+    "코드 구조": { "score": 7.5, "findings": [
+      { "grade": "P1", "where": "med-rules.ts:24-27, dur-match.ts:60-62, SearchScreen.tsx:119, ResultSheet.tsx:88", "what": "같은 제품 판단 네 곳 갈라져 영양제가 자기 자신과 겹침" },
+      { "grade": "P2", "where": "web/src/lib/dialog.tsx:11-12", "what": "lib가 컴포넌트 import" },
+      { "grade": "P2", "where": "web/functions/api/*", "what": "Origin 검사·kstDate·fetchWithRetry 복사" },
+      { "grade": "P2", "where": "lib/llm.ts:89-91, functions/api/llm.ts:38-40", "what": "AI 해설 하루 기준 UTC/KST" },
+      { "grade": "P2", "where": "web/src/components/SearchScreen.tsx", "what": "393줄로 다시 늘어남" },
+      { "grade": "P2", "where": "DetailModal.tsx, FamilyPage.tsx:79-574", "what": "853줄·495줄 함수" } ] },
+    "주석과 문서": { "score": 8.5, "findings": [
+      { "grade": "P2", "where": "CLAUDE.md:80", "what": "병용주의(노랑) 설명이 코드와 반대" },
+      { "grade": "P2", "where": "web/wrangler.toml:10", "what": "LLM_LIMIT 초대 한도 용도 미기재" },
+      { "grade": "P2", "where": "README.md:79, plan.md:7-9", "what": "저장 위치·현재 상태 낡음" },
+      { "grade": "P2", "where": "plan.md", "what": "완료 항목이 다음 작업에 남음" },
+      { "grade": "P2", "where": "healthfood-api.ts:9-10, errors.ts:12-18", "what": "주석 어긋남" },
+      { "grade": "P2", "where": "functions/api/family/[[path]].ts:10-26", "what": "라우트 목록에 초대 취소 없음" },
+      { "grade": "P2", "where": "CLAUDE.md, web/package.json", "what": "wrangler 버전 미고정" },
+      { "grade": "P2", "where": "web/tsconfig.node.json", "what": "미사용, vite.config.ts 타입체크 밖" } ] },
+    "테스트": { "score": 8.8, "findings": [
+      { "grade": "P2", "where": "web/functions/api/family/[[path]].ts", "what": "가족 권한 규칙 자동 검사 없음" },
+      { "grade": "P2", "where": "scripts/gate-search/check-judge.mjs:57-59", "what": "이미 등록 판정 영양제 같은 이름 경우 없음" },
+      { "grade": "P2", "where": "web/src/lib/dur.ts:206-224", "what": "받은 품목 집합 검사 없음" },
+      { "grade": "P2", "where": "scripts/gate-search/run-checks.mjs:5", "what": "성분 별칭 검사 기본 명령 밖" } ] },
+    "보안": { "score": 8.8, "findings": [
+      { "grade": "P2", "where": "functions/api/nedrug, foodsafety", "what": "Origin 없는 요청 키 붙여 횟수 제한 없이 중계" },
+      { "grade": "P2", "where": "web/functions/api/llm.ts:108-128", "what": "범용 Gemini 중계" },
+      { "grade": "P2", "where": "web/public/feasibility.html:80", "what": "운영에 남아 SRI 없는 외부 스크립트" },
+      { "grade": "P2", "where": "운영 응답", "what": "HSTS·틀 넣기 막기 없음(_headers 미배포), CSP 제한 없음" } ] },
+    "성능": { "score": 9.1, "lighthouse": { "score": 86, "fcp": 1.8, "lcp": 2.1, "cls": 0.244, "tbt": 0 }, "findings": [
+      { "grade": "P2", "where": "web/src/main.tsx:30-58", "what": "첫 방문 글꼴 교체 CLS 0.24" },
+      { "grade": "P2", "where": "운영 /assets/*", "what": "해시 파일 max-age=0 (_headers 미배포)" },
+      { "grade": "P2", "where": "functions/api/family/[[path]].ts:653-713", "what": "family view 그룹마다 질의 4~5번" } ] }
+  },
+  "total": 87
+}

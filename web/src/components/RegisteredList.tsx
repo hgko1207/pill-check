@@ -10,7 +10,8 @@ import { useDialog } from '../lib/dialog'
 import { friendlyError } from '../lib/errors'
 import { getDrugBySeq } from '../lib/nedrug-api'
 import { getHealthFoodByReportNo } from '../lib/healthfood-api'
-import { findConflictsAmong, type AmongResult } from '../lib/dur'
+import { conflictsOf, findConflictsAmong, type AmongResult } from '../lib/dur'
+import { medKey } from '../lib/dur-match'
 import { MedBadge, MedsDurNotice, type AmongStatus } from './MedsDurNotice'
 import { splitMedName } from '../lib/med-name'
 import type { DetailActions, DetailCaution, DetailTarget } from './DetailModal'
@@ -28,6 +29,9 @@ interface Props {
 
 export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult }: Props) {
   const [meds, setMeds] = useState<RegisteredMedication[]>([])
+  // 뺀 뒤 초점을 줄 자리 (뺀 줄의 순서). 줄이 사라지면 초점이 문서 처음으로 가 버렸다 (plan.md 96)
+  const refocusAt = useRef<number | null>(null)
+  const listRef = useRef<HTMLUListElement>(null)
   const [loading, setLoading] = useState(true)
   // 내 약끼리 병용금기 (plan.md 61). 대조 전이거나 대조 자체가 실패하면 undefined
   const [dur, setDur] = useState<AmongResult | undefined>()
@@ -67,9 +71,9 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
     onAmongResultRef.current = onAmongResult
   }, [onAmongResult])
 
+  // "불러오는 중"은 처음 한 번만(초기값). 다시 불러올 때마다 띄우면 목록이 잠깐 사라져 초점이 문서 처음으로 갔다 (plan.md 96)
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
     listMedications()
       .then((list) => {
         if (cancelled) return
@@ -118,9 +122,8 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
 
   /** 이 약과 부딪치는 다른 내 약 (내 약끼리 대조 결과에서). 대조 전이면 빈 목록 */
   function cautionsFor(med: RegisteredMedication): DetailCaution[] {
-    const key = `${med.kind}:${med.itemSeq}`
-    return (dur?.conflicts ?? [])
-      .filter((c) => c.aKey === key || c.bKey === key)
+    const key = medKey({ kind: med.kind, id: med.itemSeq })
+    return conflictsOf(dur?.conflicts, { kind: med.kind, id: med.itemSeq })
       .map((c) => ({ severity: c.severity, otherName: c.aKey === key ? c.bName : c.aName, group: c.group }))
   }
 
@@ -140,13 +143,29 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
     })
     if (!ok) return
     onRemoved?.()
-    await removeMedication(id)
-    const list = await listMedications()
-    setMeds(list)
-    checkAmong(list)
-    toast(`${name} 내 약에서 뺐어요.`, 'success')
-    onChange?.()
+    try {
+      await removeMedication(id)
+      const list = await listMedications()
+      refocusAt.current = Math.max(0, meds.findIndex((m) => m.id === id))
+      setMeds(list)
+      checkAmong(list)
+      toast(`${name} 내 약에서 뺐어요.`, 'success')
+      onChange?.()
+    } catch (e) {
+      toast(friendlyError(e), 'error')
+    }
   }
+
+  // 뺀 줄 자리의 다음 줄(마지막이었으면 그 앞 줄), 다 뺐으면 화면 제목으로
+  useEffect(() => {
+    const at = refocusAt.current
+    if (at === null) return
+    refocusAt.current = null
+    const rows = listRef.current?.querySelectorAll<HTMLElement>('.med-row')
+    const title = [...document.querySelectorAll<HTMLElement>('.app__main .screen-head__title')].find((t) => t.offsetParent !== null)
+    const next = rows?.length ? rows[Math.min(at, rows.length - 1)] : title
+    next?.focus()
+  }, [meds])
 
   if (loading) {
     return (
@@ -189,7 +208,7 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
       <h2 className="group-label">
         등록한 약 <span className="num">{meds.length}</span>/{MAX_MEDICATIONS}
       </h2>
-      <ul className="group">
+      <ul className="group" ref={listRef}>
         {meds.map((m) => (
           <li key={m.id}>
             <button type="button" className="row med-row" onClick={() => void openDetail(m)}>

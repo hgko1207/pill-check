@@ -22,6 +22,14 @@ export interface HealthFoodWithRaw extends UnifiedSearchResult {
 
 export type SearchResultWithRaw = DrugWithRaw | HealthFoodWithRaw
 
+/**
+ * 시판 중단(취하) 날짜 "YYYYMMDD". 의약품만, 아니면 undefined (plan.md 95).
+ * 취하 품목은 식약처 병용금기 자료에 행이 거의 없어(유한심바스타틴정20 0건) 목록에서부터 알린다
+ */
+export function cancelledOn(item: SearchResultWithRaw): string | undefined {
+  return (item.kind === 'drug' && item.raw.CANCEL_DATE) || undefined
+}
+
 export function adaptDrug(item: NedrugItem): DrugWithRaw | null {
   if (!item.ITEM_SEQ || !item.ITEM_NAME) return null
   return {

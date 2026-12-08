@@ -1,6 +1,6 @@
 import { ChevronRight, CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import { splitMedName } from '../lib/med-name'
-import type { SearchResultWithRaw } from '../lib/search-results'
+import { cancelledOn, type SearchResultWithRaw } from '../lib/search-results'
 import { IngredientCard } from './IngredientCard'
 import { Disclaimer } from './Disclaimer'
 import type { DetailTarget } from './DetailModal'
@@ -71,6 +71,7 @@ export function SearchResults({
                 )}
               </>
             )}
+            {cancelledOn(item) && <span className="med-badge med-badge--warn">시판 중단</span>}
             {isRegistered && <span className="med-badge med-badge--mine">이미 내 약</span>}
           </span>
           <ChevronRight className="row__chev" aria-hidden="true" />
@@ -82,7 +83,13 @@ export function SearchResults({
             onClick={() => onCheck(item)}
             disabled={isPending}
           >
-            {isPending ? <span className="spinner" aria-hidden="true" /> : '약\u00A0궁합 보기'}
+            {isPending ? (
+              <>
+                <span className="spinner" aria-hidden="true" /> 확인 중
+              </>
+            ) : (
+              '약\u00A0궁합 보기'
+            )}
           </button>
           {!isRegistered && (
             <button
@@ -101,6 +108,10 @@ export function SearchResults({
 
   return (
     <>
+      {/* 약 궁합 대조는 10초 넘게 걸리기도 한다: 화면 읽기 사용자에게도 기다리는 중임을 알린다 (plan.md 96) */}
+      <p className="sr-only" role="status">
+        {showPending ? '약 궁합을 확인하고 있어요' : ''}
+      </p>
       {searchedTerm && <IngredientCard term={searchedTerm} />}
 
       {results.length === 0 && !hfPending && drugFailed ? null : results.length === 0 &&
@@ -120,7 +131,7 @@ export function SearchResults({
           const label = kind === 'drug' ? '의약품' : '영양제'
           return (
             <section key={kind} aria-label={`${label} 검색 결과`}>
-              <h2 className="group-label">
+              <h2 className="group-label" tabIndex={-1} data-results-head={kind}>
                 {label}{' '}
                 {(kind === 'healthfood' && hfPending) || (kind === 'drug' ? drugFailed : hfFailed)
                   ? ''
@@ -158,7 +169,6 @@ export function SearchResults({
 
 interface NoticeProps {
   error: string | null
-  info: string | null
   warn: string | null
   drugFailed: boolean
   hfFailed: boolean
@@ -169,7 +179,7 @@ interface NoticeProps {
 }
 
 /** 검색 위 안내 띠: 의약품 실패는 오류, 영양제만 실패는 경고. 요청이 실패했으면 "다시 찾기" (plan.md 79) */
-export function SearchNotices({ error, info, warn, drugFailed, hfFailed, searchedTerm, loading, onRetry }: NoticeProps) {
+export function SearchNotices({ error, warn, drugFailed, hfFailed, searchedTerm, loading, onRetry }: NoticeProps) {
   return (
     <>
       {error && (
@@ -188,12 +198,6 @@ export function SearchNotices({ error, info, warn, drugFailed, hfFailed, searche
               </button>
             )}
           </span>
-        </div>
-      )}
-      {info && !error && (
-        <div className="notice notice--info" role="status">
-          <Info aria-hidden="true" />
-          <span>{info}</span>
         </div>
       )}
       {warn && !error && (

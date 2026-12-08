@@ -27,7 +27,7 @@ import {
 } from '../lib/xmlDoc'
 import { useBackClose } from '../lib/back-close'
 import { isTopModal, useModalFocus } from '../lib/modal-focus'
-import { splitMedName } from '../lib/med-name'
+import { shortMedName, splitMedName } from '../lib/med-name'
 
 /** 상세의 버튼. 검색 결과에서 열면 아래 고정 버튼(약 궁합 보기·등록), 내 약에서 열면 맨 아래 빼기 버튼 */
 export interface DetailActions {
@@ -107,7 +107,7 @@ export function DetailModal({ target, onClose }: Props) {
           <p className="topbar__title">{isDrug ? '의약품' : '영양제'}</p>
         </div>
         {target.kind === 'drug' ? (
-          <DrugDetail item={target.raw} cautions={target.cautions} />
+          <DrugDetail item={target.raw} cautions={target.cautions} mine={!!actions?.onRemove} />
         ) : target.kind === 'healthfood' ? (
           <HealthFoodDetail item={target.raw} cautions={target.cautions} />
         ) : (
@@ -208,7 +208,8 @@ function SavedMedDetail({ target }: { target: SavedMedTarget }) {
 
 /* ──────────────── 의약품 상세 ──────────────── */
 
-function DrugDetail({ item, cautions }: { item: NedrugItem; cautions?: DetailCaution[] }) {
+/** mine: 내 약 탭에서 연 상세 (빼기 버튼이 있음). 시판 중단 안내가 "등록하기 전에"가 아니게 */
+function DrugDetail({ item, cautions, mine = false }: { item: NedrugItem; cautions?: DetailCaution[]; mine?: boolean }) {
   const [fullOpen, setFullOpen] = useState(false)
   const cancelled = !!item.CANCEL_DATE
   const ee = parseDoc(item.EE_DOC_DATA)
@@ -243,7 +244,7 @@ function DrugDetail({ item, cautions }: { item: NedrugItem; cautions?: DetailCau
           <CircleAlert aria-hidden="true" />
           <span>
             식약처에서 <b>{formatDate(item.CANCEL_DATE)}</b>에 {item.CANCEL_NAME ?? '취하'}된 약이에요.
-            등록하기 전에 약사나 의사와 상담해&nbsp;주세요.
+            {mine ? ' 계속 드셔도 되는지 약사나 의사와 상담해 주세요.' : ' 등록하기 전에 약사나 의사와 상담해 주세요.'}
           </span>
         </div>
       )}
@@ -353,7 +354,7 @@ function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
           <ul className="care-card__list">
             {danger.map((c) => (
               <li key={c.otherName}>
-                <b>{shortName(c.otherName)}</b>
+                <b>{shortMedName(c.otherName)}</b>
               </li>
             ))}
           </ul>
@@ -369,7 +370,7 @@ function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
           <ul className="care-card__list">
             {warn.map((c) => (
               <li key={c.otherName}>
-                <b>{shortName(c.otherName)}</b>
+                <b>{shortMedName(c.otherName)}</b>
                 {c.group && ` (${c.group})`}
               </li>
             ))}
@@ -379,12 +380,6 @@ function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
       )}
     </>
   )
-}
-
-/** 주의 카드의 짝 이름: 성분 괄호를 빼고 이름과 용량만 ("써스펜8시간이알서방정 650밀리그램") */
-function shortName(full: string): string {
-  const p = splitMedName(full)
-  return p.dose ? `${p.name} ${p.dose}` : p.name
 }
 
 /** 원문 전체는 접지 않고 따로 여는 화면으로 (시안 E: 꼭 볼 내용은 펼쳐 두고, 긴 원문만 분리) */

@@ -83,6 +83,19 @@ function AppContent() {
   }, [urlEntry])
 
   // 탭을 누르면 상세·사용법을 닫고, 지금 탭을 다시 누르면 그 탭의 처음으로 돌아간다
+  // 탭 막대가 아닌 버튼으로 화면을 옮기면(등록 뒤 "내 약 보기", 홈 카드, "약 추가하기") 초점이 사라진 버튼과 함께
+  // 문서 처음으로 가 버린다. 옮긴 화면의 제목으로 초점을 준다 (plan.md 96)
+  const [headingFocus, setHeadingFocus] = useState(0)
+  function goTo(next: ViewKey) {
+    setView(next)
+    setHeadingFocus((n) => n + 1)
+  }
+  useEffect(() => {
+    if (!headingFocus) return
+    const titles = [...document.querySelectorAll<HTMLElement>('.app__main .screen-head__title')]
+    titles.find((t) => t.offsetParent !== null)?.focus()
+  }, [headingFocus])
+
   function handleTab(next: ViewKey) {
     setDetailTarget(null)
     setGuideOpen(false)
@@ -146,13 +159,15 @@ function AppContent() {
         {/* 확인 탭은 다른 탭에 가도 지우지 않고 숨긴다: 돌아오면 검색어와 결과가 그대로다 (plan.md 63) */}
         <div hidden={view !== 'check'}>
           <header className="screen-head">
-            <h1 className="screen-head__title">새로 산 약, 같이 먹어도 될까요?</h1>
+            <h1 className="screen-head__title" tabIndex={-1}>
+              새로 산 약, 같이 먹어도 될까요?
+            </h1>
           </header>
           <SearchScreen
             refreshSignal={refreshSignal}
             onMedicationsChanged={() => setRefreshSignal((n) => n + 1)}
             onOpenDetail={setDetailTarget}
-            onShowMeds={() => setView('meds')}
+            onShowMeds={() => goTo('meds')}
             among={among?.signal === refreshSignal ? among.result : undefined}
             rootSignal={rootSignal}
             active={view === 'check'}
@@ -163,12 +178,14 @@ function AppContent() {
         {view === 'meds' && (
           <>
             <header className="screen-head">
-              <h1 className="screen-head__title">내 약</h1>
+              <h1 className="screen-head__title" tabIndex={-1}>
+                내 약
+              </h1>
             </header>
             <RegisteredList
               refreshSignal={refreshSignal}
               onChange={() => setRefreshSignal((n) => n + 1)}
-              onAdd={() => setView('check')}
+              onAdd={() => goTo('check')}
               setDetail={setDetailTarget}
               onAmongResult={(signal, result) => setAmong({ signal, result })}
             />

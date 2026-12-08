@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronRight, ScanBarcode, Search, Sparkles, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, ScanBarcode, Search, Sparkles, X } from 'lucide-react'
 import { searchDrugByBarcode } from '../lib/nedrug-api'
 import { adaptDrug, type DrugWithRaw, type SearchResultWithRaw } from '../lib/search-results'
 import { useSearch } from '../lib/use-search'
@@ -13,6 +13,7 @@ import type { ScanOutcome } from './ScanSheet'
 import { TvIngredientSheet } from './TvIngredientSheet'
 import { ResultSheet } from './ResultSheet'
 import { Disclaimer } from './Disclaimer'
+import { ErrorBoundary } from './ErrorBoundary'
 import { HomeMedsCard } from './HomeMedsCard'
 import { SearchNotices, SearchResults } from './SearchResults'
 import { useConflictWarning } from './ConflictWarning'
@@ -20,7 +21,8 @@ import type { DetailTarget } from './DetailModal'
 
 // 바코드 화면은 버튼을 누를 때 받는다: 바코드 라이브러리(약 375kB)가 첫 화면을 늦췄다 (plan.md 84, Lighthouse LCP 4.4초)
 const loadScanSheet = () => import('./ScanSheet')
-const ScanSheet = lazy(() => loadScanSheet().then((m) => ({ default: m.ScanSheet })))
+// lazy는 한 번 실패하면 그 실패를 계속 돌려주므로, 다시 시도할 때는 새로 만든다 (plan.md 93)
+const makeScanSheet = () => lazy(() => loadScanSheet().then((m) => ({ default: m.ScanSheet })))
 
 interface Props {
   onMedicationsChanged?: () => void
@@ -66,12 +68,17 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     drugFailed,
     hfFailed,
     warn,
-    info,
     search: handleSearch,
     showScanResults,
     clear,
   } = useSearch()
   const [scannerOpen, setScannerOpen] = useState(false)
+  // 바코드로 찾으면 바코드 화면과 그 화면을 연 버튼이 함께 사라진다: 초점을 결과 제목으로 (plan.md 96)
+  const [scanFocus, setScanFocus] = useState(0)
+  useEffect(() => {
+    if (scanFocus) document.querySelector<HTMLElement>('[data-results-head="drug"]')?.focus()
+  }, [scanFocus])
+  const [ScanSheet, setScanSheet] = useState(makeScanSheet)
   const [tvOpen, setTvOpen] = useState(false)
   const [interactionContext, setInteractionContext] = useState<{
     result: InteractionResult
@@ -121,6 +128,7 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       if (drugs.length === 0) return { kind: 'not-found' }
       setScannerOpen(false)
       showScanResults(drugs)
+      setScanFocus((n) => n + 1)
       return { kind: 'found' }
     } catch (e) {
       return { kind: 'error', message: friendlyError(e) }
@@ -253,7 +261,6 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
       <SearchNotices
         error={error}
-        info={info}
         warn={warn}
         drugFailed={drugFailed}
         hfFailed={hfFailed}
@@ -312,19 +319,59 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       )}
 
       {scannerOpen && (
-        <Suspense
-          fallback={
-            <div className="sheet" role="dialog" aria-modal="true" aria-label="바코드로 찾기">
+        // 바코드 화면 조각을 못 받으면(첫 열기에 연결 끊김) 앱 전체 대신 이 자리만 안내한다. 검색어와 결과는 남는다
+        <ErrorBoundary
+          fallback={(reset) => (
+            <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="scan-load-title">
               <div className="sheet__body">
-                <p className="loading-line" role="status">
-                  <span className="spinner" aria-hidden="true" /> 카메라를 준비하고 있어요
-                </p>
+                <div className="topbar">
+                  <button type="button" className="topbar__back" onClick={() => setScannerOpen(false)}>
+                    <ChevronLeft aria-hidden="true" />
+                    뒤로
+                  </button>
+                </div>
+                <header className="detail-head">
+                  <h1 id="scan-load-title" className="detail-head__title">
+                    바코드 화면을 열지 못했어요
+                  </h1>
+                </header>
+                <div className="notice notice--error" role="alert">
+                  <CircleAlert aria-hidden="true" />
+                  <span>인터넷 연결을 확인한 뒤 다시 시도해 주세요. 약 이름으로 찾을 수도&nbsp;있어요.</span>
+                </div>
+                <div className="scan-sheet__actions">
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => {
+                      setScanSheet(makeScanSheet)
+                      reset()
+                    }}
+                  >
+                    다시 시도
+                  </button>
+                  <button type="button" className="btn btn--plain" onClick={searchByNameFromScan}>
+                    약 이름으로 찾기
+                  </button>
+                </div>
               </div>
             </div>
-          }
+          )}
         >
-          <ScanSheet onClose={() => setScannerOpen(false)} onScan={handleScan} onSearchByName={searchByNameFromScan} />
-        </Suspense>
+          <Suspense
+            fallback={
+              <div className="sheet" role="dialog" aria-modal="true" aria-label="바코드로 찾기">
+                <div className="sheet__body">
+                  <p className="loading-line" role="status">
+                    <span className="spinner" aria-hidden="true" /> 카메라를 준비하고 있어요
+                  </p>
+                </div>
+              </div>
+            }
+          >
+            <ScanSheet onClose={() => setScannerOpen(false)} onScan={handleScan} onSearchByName={searchByNameFromScan} />
+          </Suspense>
+        </ErrorBoundary>
       )}
       {tvOpen && <TvIngredientSheet onClose={() => setTvOpen(false)} onPick={searchIngredient} />}
 

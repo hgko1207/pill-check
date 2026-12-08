@@ -25,7 +25,6 @@ export function useSearch() {
   const [drugFailed, setDrugFailed] = useState(false)
   const [hfFailed, setHfFailed] = useState(false)
   const [warn, setWarn] = useState<string | null>(null)
-  const [info, setInfo] = useState<string | null>(null)
 
   const handleSearch = useCallback(
     async (term?: string) => {
@@ -40,7 +39,6 @@ export function useSearch() {
       setHfPending(false)
       setError(null)
       setWarn(null)
-      setInfo(null)
       setDrugFailed(false)
       setHfFailed(false)
 
@@ -100,7 +98,6 @@ export function useSearch() {
     setLoading(false)
     setError(null)
     setWarn(null)
-    setInfo(null)
     setDrugFailed(false)
     setHfFailed(false)
     setQuery(drugs[0].name)
@@ -117,7 +114,6 @@ export function useSearch() {
     setSearchedTerm('')
     setError(null)
     setWarn(null)
-    setInfo(null)
     setDrugFailed(false)
     setHfFailed(false)
   }
@@ -135,7 +131,6 @@ export function useSearch() {
     drugFailed,
     hfFailed,
     warn,
-    info,
     search: handleSearch,
     showScanResults,
     clear,
