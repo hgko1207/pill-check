@@ -83,7 +83,13 @@ export function SearchResults({
             onClick={() => onCheck(item)}
             disabled={isPending}
           >
-            {isPending ? <span className="spinner" aria-hidden="true" /> : '약\u00A0궁합 보기'}
+            {isPending ? (
+              <>
+                <span className="spinner" aria-hidden="true" /> 확인 중
+              </>
+            ) : (
+              '약\u00A0궁합 보기'
+            )}
           </button>
           {!isRegistered && (
             <button
@@ -102,6 +108,10 @@ export function SearchResults({
 
   return (
     <>
+      {/* 약 궁합 대조는 10초 넘게 걸리기도 한다: 화면 읽기 사용자에게도 기다리는 중임을 알린다 (plan.md 96) */}
+      <p className="sr-only" role="status">
+        {showPending ? '약 궁합을 확인하고 있어요' : ''}
+      </p>
       {searchedTerm && <IngredientCard term={searchedTerm} />}
 
       {results.length === 0 && !hfPending && drugFailed ? null : results.length === 0 &&
@@ -121,7 +131,7 @@ export function SearchResults({
           const label = kind === 'drug' ? '의약품' : '영양제'
           return (
             <section key={kind} aria-label={`${label} 검색 결과`}>
-              <h2 className="group-label">
+              <h2 className="group-label" tabIndex={-1} data-results-head={kind}>
                 {label}{' '}
                 {(kind === 'healthfood' && hfPending) || (kind === 'drug' ? drugFailed : hfFailed)
                   ? ''

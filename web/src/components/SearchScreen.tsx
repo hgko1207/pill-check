@@ -74,6 +74,11 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     clear,
   } = useSearch()
   const [scannerOpen, setScannerOpen] = useState(false)
+  // 바코드로 찾으면 바코드 화면과 그 화면을 연 버튼이 함께 사라진다: 초점을 결과 제목으로 (plan.md 96)
+  const [scanFocus, setScanFocus] = useState(0)
+  useEffect(() => {
+    if (scanFocus) document.querySelector<HTMLElement>('[data-results-head="drug"]')?.focus()
+  }, [scanFocus])
   const [ScanSheet, setScanSheet] = useState(makeScanSheet)
   const [tvOpen, setTvOpen] = useState(false)
   const [interactionContext, setInteractionContext] = useState<{
@@ -124,6 +129,7 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       if (drugs.length === 0) return { kind: 'not-found' }
       setScannerOpen(false)
       showScanResults(drugs)
+      setScanFocus((n) => n + 1)
       return { kind: 'found' }
     } catch (e) {
       return { kind: 'error', message: friendlyError(e) }
