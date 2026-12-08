@@ -1,6 +1,6 @@
 import { ChevronRight, CircleAlert, Info, TriangleAlert } from 'lucide-react'
 import { splitMedName } from '../lib/med-name'
-import type { SearchResultWithRaw } from '../lib/search-results'
+import { cancelledOn, type SearchResultWithRaw } from '../lib/search-results'
 import { IngredientCard } from './IngredientCard'
 import { Disclaimer } from './Disclaimer'
 import type { DetailTarget } from './DetailModal'
@@ -71,6 +71,7 @@ export function SearchResults({
                 )}
               </>
             )}
+            {cancelledOn(item) && <span className="med-badge med-badge--warn">시판 중단</span>}
             {isRegistered && <span className="med-badge med-badge--mine">이미 내 약</span>}
           </span>
           <ChevronRight className="row__chev" aria-hidden="true" />
