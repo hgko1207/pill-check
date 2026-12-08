@@ -25,63 +25,6 @@
 - 멈춤 조건: 이럴 땐 멈추고 묻는다
 -->
 
-> **93~98: 점검(.audit/20261204T1414Z, 86/100) P2 묶음 (2026-12-06 승인 대기).** 사용자 결정 없이 고칠 수 있는 것만 골랐다. 브랜치 `fix/audit-p2` 하나에 작업별 커밋, 끝나면 전체 점검 다시. 결정이 필요해 뺀 것은 맨 아래 "뺀 것".
-
-### [ ] 93. 바코드 화면 코드를 못 받아도 앱이 멈추지 않게
-- 목표: 바코드 화면 조각(`ScanSheet`)을 못 받으면(첫 열기에 연결 끊김) 앱 전체 "문제가 생겼어요" 대신 그 자리에 "바코드 화면을 열지 못했어요 + 다시 시도/닫기"가 뜨고, 검색어·결과는 남는다.
-- 맥락: 점검 기능 P2. `SearchScreen.tsx:22-23` `lazy()` 실패가 최상위 `ErrorBoundary`까지 올라간다.
-- 변경할 파일: `web/src/components/SearchScreen.tsx` — `Suspense` 둘레에 작은 오류 경계(기존 `ErrorBoundary.tsx`에 대체 화면 prop을 받게 하거나 같은 파일에 작은 클래스). 다시 시도는 `loadScanSheet()`를 새로 부르게.
-- 참조: `web/src/components/ErrorBoundary.tsx`
-- 검증: typecheck·check·build. 헤드리스에서 ScanSheet 조각 요청을 막고 버튼을 눌러 대체 화면과 검색 상태 유지 확인.
-- 안 하는 것: 다른 lazy 조각(지금은 없음).
-- 멈춤 조건: 없음.
-
-### [ ] 94. 병용금기 짝 표시를 한 곳에서 (이름·거르기·문구)
-- 목표: 짝 이름은 한 함수로 같은 모양("심바로드정 20밀리그램과 …"), 충돌 거르기는 한 함수, 같은 병용금기는 모든 화면에서 "함께 드시면 안 돼요" 계열로 같은 말.
-- 맥락: 점검 코드 구조·화면 문구 P2. 짝 이름 복사 3곳(`MedsDurNotice.tsx:49` `pairName`, `HomeMedsCard.tsx:7` `homePairName`, `DetailModal.tsx:385` `shortName`) + 방식이 다른 `pairLabel`(`MedsDurNotice.tsx:18`, 괄호만 뺌 → "심바로드정20밀리그램"). 충돌 거르기 복사(`MedsDurNotice.tsx:40`, `ConflictWarning.tsx:22`, `RegisteredList.tsx:121`)가 `medKey`를 안 쓰고 키를 손으로 만든다. 문구는 내 약 탭·홈만 "같이 드시면 안 되는".
-- 변경할 파일: `web/src/lib/med-name.ts` — `pairDisplayName`·`pairLabel`(조사 포함) 옮김. `web/src/lib/dur-judge.ts` — `conflictsOf(result, med, severity?)` (medKey 사용). 위 컴포넌트들은 이것을 부르게. `MedsDurNotice.tsx:43,64`, `HomeMedsCard.tsx:44` 문구를 "함께"로.
-- 참조: `web/src/lib/dur-match.ts:74` `medKey`
-- 검증: `check-judge.mjs`에 `conflictsOf` 사례, 새로 `pairLabel` 사례(받침 유무, 영문 끝). 헤드리스 기준 화면(t89) 비교에서 문구·짝 이름만 바뀌었는지.
-- 안 하는 것: 가족 배지 "확인 필요"(짝 수를 모르는 자리라 그대로), 카드 디자인.
-- 멈춤 조건: 없음.
-
-### [ ] 95. 시판 중단 약을 검색 목록에 표시
-- 목표: 검색 결과에서 `CANCEL_DATE`가 있는 의약품 줄에 "시판 중단" 표시. 상세에서 내 약으로 연 시판 중단 약은 "등록하기 전에…" 대신 "약사나 의사와 상담해 주세요"만. 등록은 막지 않는다(이미 먹고 있을 수 있음).
-- 맥락: 점검 사용성·문구 P2. 취하 품목은 DUR 금기 행이 0건이라(콜레스논정20 0건 확인) 상대가 현행 약이 아니면 금기를 못 잡을 수 있다 — 표시라도 해 둔다.
-- 변경할 파일: `web/src/lib/types.ts`·`web/src/lib/search-results.ts` — 통합 결과에 `cancelled` 날짜. `web/src/components/SearchResults.tsx` — 줄 배지. `web/src/components/DetailModal.tsx:241-246` — 내 약에서 열었을 때 문구.
-- 참조: `DetailModal.tsx:234-236` 기존 "시판 중단" 배지
-- 검증: `check-search-results.mjs`에 취하 품목 사례. 헤드리스로 "심바스타틴" 검색 화면 확인.
-- 안 하는 것: 시판 중단 약 숨기기, 취하 약의 DUR 보강.
-- 멈춤 조건: 검색 응답에 `CANCEL_DATE`가 안 오면 멈추고 알린다.
-
-### [ ] 96. 접근성·작은 겹침 다듬기
-- 목표: (1) `.dont-box__title` 라이트 대비 4.5:1 이상(`--pc-danger-ink`). (2) "내 약 보기"(금기 창)·빼기·바코드 찾음 뒤 초점이 BODY가 아니라 다음 자리(내 약 제목·목록 다음 줄·결과 제목). (3) 덮는 화면이 열리면 토스트가 상단 "뒤로"를 덮지 않는다(덮는 화면 열 때 토스트를 아래로 또는 닫기). (4) 약 궁합 대조 중 버튼에 "확인 중" 글자와 role=status.
-- 맥락: 점검 접근성·디자인·사용성 P2.
-- 변경할 파일: `web/src/App.css`(:755-764, 토스트 위치), `web/src/components/ConflictWarning.tsx`, `RegisteredList.tsx`, `SearchScreen.tsx`, `SearchResults.tsx`, `Toast.tsx` 또는 `lib/dialog.tsx`.
-- 참조: `web/src/lib/modal-focus.ts`
-- 검증: typecheck·check·build. 헤드리스로 대비 계산, 각 동작 뒤 `document.activeElement`, 등록 직후 결과 열고 `elementFromPoint`로 뒤로 버튼.
-- 안 하는 것: 버튼 색 위계·케어 카드 색띠(디자인 결정, 아래 "뺀 것").
-- 멈춤 조건: 없음.
-
-### [ ] 97. 운영 응답 헤더 (보안·캐시)
-- 목표: 운영 응답에 HSTS, `X-Frame-Options: DENY`(+ CSP `frame-ancestors 'none'`만), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. `/assets/*`는 `max-age=31536000, immutable`.
-- 맥락: 점검 보안·성능 P2. 지금 `/assets/*`가 `max-age=0`이라 매번 다시 묻는다.
-- 변경할 파일: `web/public/_headers` (새 파일, Cloudflare Pages 규칙).
-- 참조: Cloudflare Pages `_headers` 문서(작성 전 확인).
-- 검증: build 뒤 `dist/_headers` 확인, `wrangler pages dev dist`에서 응답 헤더. 운영 반영은 배포 때 curl로.
-- 안 하는 것: 전체 CSP(Google 로그인 스크립트 확인이 필요해 따로), 토큰 저장 위치 바꾸기.
-- 멈춤 조건: `sw.js`·`index.html`에 긴 캐시가 걸리게 되면 멈춘다(새 버전이 안 내려감).
-
-### [ ] 98. 낡은 주석·문서, 안 쓰는 코드 정리
-- 목표: 점검 문서 P2 5개와 안 쓰는 코드를 정리. `med-name.ts:5` 주석을 실제 동작(띄어쓰기 바꿈)에 맞게 함수 위로, `dur.ts:13-17` `DurSet` 주석에 `odsn`, `web/.env.example:26-29` 배포 안내를 Cloudflare Pages로, `DESIGN.md` 홈 "2열 빠른 메뉴 타일"을 지금 홈(바코드 버튼·내 약 카드·TV 줄)으로, `web/README.md:83` DUR 시간 초과 제약을 70 이후로. 안 쓰는 `use-search.ts` `info`(쓰는 곳 확인 뒤), CSS 클래스·토큰(grep으로 0회 확인된 것만), `package.json` `engines: node >=22.18`.
-- 맥락: 점검 주석과 문서·코드 구조·테스트 P2.
-- 변경할 파일: 위 파일들.
-- 검증: typecheck·check·build, 지운 CSS 클래스는 `src/` 전체 grep 0회.
-- 안 하는 것: `lib/dialog.tsx`가 컴포넌트를 import하는 구조 바꾸기, `FamilyPage.tsx` 나누기(따로).
-- 멈춤 조건: 안 쓰는 줄 알았는데 쓰는 곳이 나오면 남긴다.
-
-**뺀 것 (사용자 결정 필요):** 식약처 중계가 Origin 없는 요청을 받는 문제(막으면 오래된 폰 Safari의 같은 출처 요청이 막힐 수 있고, KV 횟수 제한은 무료 쓰기 한도 1000회/일을 넘김), `public/feasibility.html` 지우기, 전체 CSP, 케어 카드 색띠·목록 주 버튼 위계·금기 창 버튼 색(디자인), 목록과 상세의 버튼 순서, `FamilyPage.tsx` 나누기, CI·git 훅.
-
 > **71~78: 시안 E 개편 (2026-11-28 승인 대기).** 아버님(60대, 폰 글자 크게) 사용에서 나온 문제: 약 이름·설명이 두세 줄로 꺾여 읽기 어렵고, 바코드가 흐리고 안 읽히고, 등록한 약은 상세를 못 본다. 디자인 시안 A~E 중 E(교차검증 반영안, KRDS 규칙 + NHS 건강 정보 표현)로 결정. 캔버스: https://claude.ai/artifact/Hsx8YfMiR9h63s94FAgMcX (보드 `E-Verified`).
 >
 > 순서: 기능(71 바코드 인식 → 72 못 찾음 안내 → 73 등록약 상세) → 글자 체계(74) → 화면(75 상세 → 76 내 약 → 77 검색 결과 → 78 홈). 기능이 먼저인 이유는 화면 개편 없이도 아버님이 바로 쓰는 문제라서. 상세를 화면 중 먼저 하는 이유는 73에서 내 약이 상세로 이어지기 때문. 작업마다 따로 검증한다. 브랜치는 `feat/redesign-e` 하나에서 작업별로 커밋하고, 71~73을 먼저 PR로 올린다.
@@ -443,6 +386,69 @@
 - 멈춤 조건: 구성원이 많아 DUR 요청이 한꺼번에 몰려 `/api/nedrug`가 429를 내면 동시에 부르는 수를 줄이는 방법을 정하고 알린다. 병용금기 짝을 가진 테스트 의약품을 못 찾으면 그렇다고 보고하고 대조 함수만 따로 확인한다.
 
 ## 완료
+
+> **93~98: 점검(.audit/20261204T1414Z, 86/100) P2 묶음 (2026-12-06 계획, 12-08 승인·완료).** 사용자 결정 없이 고칠 수 있는 것만 골랐다. 브랜치 `fix/audit-p2` 하나에 작업별 커밋, 끝나면 전체 점검 다시. 결정이 필요해 뺀 것은 맨 아래 "뺀 것".
+
+### [x] 93. 바코드 화면 코드를 못 받아도 앱이 멈추지 않게
+- 완료(2026-12-08): `ErrorBoundary`에 `fallback` 추가, `SearchScreen`에서 바코드 화면만 감싼다. lazy를 다시 만들어 "다시 시도". 헤드리스(ScanSheet 요청을 끊고 버튼): 앱 전체 오류 없이 "바코드 화면을 열지 못했어요" → 끊기를 풀고 다시 시도하면 열림, 검색어 남음.
+- 목표: 바코드 화면 조각(`ScanSheet`)을 못 받으면(첫 열기에 연결 끊김) 앱 전체 "문제가 생겼어요" 대신 그 자리에 "바코드 화면을 열지 못했어요 + 다시 시도/닫기"가 뜨고, 검색어·결과는 남는다.
+- 맥락: 점검 기능 P2. `SearchScreen.tsx:22-23` `lazy()` 실패가 최상위 `ErrorBoundary`까지 올라간다.
+- 변경할 파일: `web/src/components/SearchScreen.tsx` — `Suspense` 둘레에 작은 오류 경계(기존 `ErrorBoundary.tsx`에 대체 화면 prop을 받게 하거나 같은 파일에 작은 클래스). 다시 시도는 `loadScanSheet()`를 새로 부르게.
+- 참조: `web/src/components/ErrorBoundary.tsx`
+- 검증: typecheck·check·build. 헤드리스에서 ScanSheet 조각 요청을 막고 버튼을 눌러 대체 화면과 검색 상태 유지 확인.
+- 안 하는 것: 다른 lazy 조각(지금은 없음).
+- 멈춤 조건: 없음.
+
+### [x] 94. 병용금기 짝 표시를 한 곳에서 (이름·거르기·문구)
+- 완료(2026-12-08): `med-name.ts` `shortMedName`·`pairLabel`·`andParticle`, `dur-judge.ts` `conflictsOf`(medKey). 복사 3곳·키 손으로 만들던 4곳을 바꿈. 내 약 탭·홈 문구 "같이" → "함께"(진행 중·실패 안내 포함). 검사: `check-med-name` 짝 이름 7건, `check-judge` 걸린 짝 3건. 헤드리스: 내 약 카드 "노비르정 + 심바로드정 20밀리그램", 배지 "함께 드시면 안 됨 1건". 안 쓰던 `where`도 지움.
+- 목표: 짝 이름은 한 함수로 같은 모양("심바로드정 20밀리그램과 …"), 충돌 거르기는 한 함수, 같은 병용금기는 모든 화면에서 "함께 드시면 안 돼요" 계열로 같은 말.
+- 맥락: 점검 코드 구조·화면 문구 P2. 짝 이름 복사 3곳(`MedsDurNotice.tsx:49` `pairName`, `HomeMedsCard.tsx:7` `homePairName`, `DetailModal.tsx:385` `shortName`) + 방식이 다른 `pairLabel`(`MedsDurNotice.tsx:18`, 괄호만 뺌 → "심바로드정20밀리그램"). 충돌 거르기 복사(`MedsDurNotice.tsx:40`, `ConflictWarning.tsx:22`, `RegisteredList.tsx:121`)가 `medKey`를 안 쓰고 키를 손으로 만든다. 문구는 내 약 탭·홈만 "같이 드시면 안 되는".
+- 변경할 파일: `web/src/lib/med-name.ts` — `pairDisplayName`·`pairLabel`(조사 포함) 옮김. `web/src/lib/dur-judge.ts` — `conflictsOf(result, med, severity?)` (medKey 사용). 위 컴포넌트들은 이것을 부르게. `MedsDurNotice.tsx:43,64`, `HomeMedsCard.tsx:44` 문구를 "함께"로.
+- 참조: `web/src/lib/dur-match.ts:74` `medKey`
+- 검증: `check-judge.mjs`에 `conflictsOf` 사례, 새로 `pairLabel` 사례(받침 유무, 영문 끝). 헤드리스 기준 화면(t89) 비교에서 문구·짝 이름만 바뀌었는지.
+- 안 하는 것: 가족 배지 "확인 필요"(짝 수를 모르는 자리라 그대로), 카드 디자인.
+- 멈춤 조건: 없음.
+
+### [x] 95. 시판 중단 약을 검색 목록에 표시
+- 완료(2026-12-08): 검색 응답에 `CANCEL_DATE`가 옴(운영 중계, 유한심바스타틴정20 20250327 취하). `search-results.ts` `cancelledOn`, 목록 줄 "시판 중단" 배지(노랑, 병용금기 빨강과 구분). 내 약에서 연 상세는 "계속 드셔도 되는지 약사나 의사와 상담해 주세요". 검사 4건. 헤드리스: "심바스타틴" 검색 10개 중 4개 배지.
+- 목표: 검색 결과에서 `CANCEL_DATE`가 있는 의약품 줄에 "시판 중단" 표시. 상세에서 내 약으로 연 시판 중단 약은 "등록하기 전에…" 대신 "약사나 의사와 상담해 주세요"만. 등록은 막지 않는다(이미 먹고 있을 수 있음).
+- 맥락: 점검 사용성·문구 P2. 취하 품목은 DUR 금기 행이 0건이라(콜레스논정20 0건 확인) 상대가 현행 약이 아니면 금기를 못 잡을 수 있다 — 표시라도 해 둔다.
+- 변경할 파일: `web/src/lib/types.ts`·`web/src/lib/search-results.ts` — 통합 결과에 `cancelled` 날짜. `web/src/components/SearchResults.tsx` — 줄 배지. `web/src/components/DetailModal.tsx:241-246` — 내 약에서 열었을 때 문구.
+- 참조: `DetailModal.tsx:234-236` 기존 "시판 중단" 배지
+- 검증: `check-search-results.mjs`에 취하 품목 사례. 헤드리스로 "심바스타틴" 검색 화면 확인.
+- 안 하는 것: 시판 중단 약 숨기기, 취하 약의 DUR 보강.
+- 멈춤 조건: 검색 응답에 `CANCEL_DATE`가 안 오면 멈추고 알린다.
+
+### [x] 96. 접근성·작은 겹침 다듬기
+- 완료(2026-12-08): (1) `.dont-box__title` `--pc-danger-ink`(#8A1F2E/#FDECEE). (2) 탭 막대 밖 버튼으로 화면을 옮기면 화면 제목으로(`App.tsx` `goTo`), 빼기 뒤 다음 줄로, 바코드 찾음 뒤 결과 제목으로. 빼기 뒤 목록이 잠깐 "불러오는 중"으로 바뀌어 초점이 사라지던 것도 처음 한 번만 보이게. `handleRemove` try/catch. (3) 덮는 화면이 열리면 알림을 아래(고정 버튼 줄 위)로, 확인 창이 열리면 어두운 막 아래로(`:has()`). (4) 대조 중 버튼 "확인 중" + 화면 읽기용 status. 헤드리스: 내 약 보기 → H1 "내 약", 빼기 → 남은 줄, 약 추가하기 → 확인 탭 제목, 바코드 숫자 넣기 → H2 "의약품 1개", 등록 직후 결과 열기 → 뒤로 버튼 누름 가능, DUR 2.5초 늦춤에서 "확인 중".
+- 목표: (1) `.dont-box__title` 라이트 대비 4.5:1 이상(`--pc-danger-ink`). (2) "내 약 보기"(금기 창)·빼기·바코드 찾음 뒤 초점이 BODY가 아니라 다음 자리(내 약 제목·목록 다음 줄·결과 제목). (3) 덮는 화면이 열리면 토스트가 상단 "뒤로"를 덮지 않는다(덮는 화면 열 때 토스트를 아래로 또는 닫기). (4) 약 궁합 대조 중 버튼에 "확인 중" 글자와 role=status.
+- 맥락: 점검 접근성·디자인·사용성 P2.
+- 변경할 파일: `web/src/App.css`(:755-764, 토스트 위치), `web/src/components/ConflictWarning.tsx`, `RegisteredList.tsx`, `SearchScreen.tsx`, `SearchResults.tsx`, `Toast.tsx` 또는 `lib/dialog.tsx`.
+- 참조: `web/src/lib/modal-focus.ts`
+- 검증: typecheck·check·build. 헤드리스로 대비 계산, 각 동작 뒤 `document.activeElement`, 등록 직후 결과 열고 `elementFromPoint`로 뒤로 버튼.
+- 안 하는 것: 버튼 색 위계·케어 카드 색띠(디자인 결정, 아래 "뺀 것").
+- 멈춤 조건: 없음.
+
+### [x] 97. 운영 응답 헤더 (보안·캐시)
+- 완료(2026-12-08): `web/public/_headers`. Cloudflare 문서 확인: 같은 헤더는 쉼표로 이어 붙음 → Cache-Control은 `/assets/*`에만, Functions 응답에는 안 붙음, nosniff·Referrer-Policy는 Pages 기본. `wrangler pages dev dist`: `/`·`/sw.js`는 기본 `max-age=0, must-revalidate`, `/assets/*`는 `max-age=31536000, immutable`, HSTS·X-Frame-Options·frame-ancestors 붙음. 운영 확인은 배포 때.
+- 목표: 운영 응답에 HSTS, `X-Frame-Options: DENY`(+ CSP `frame-ancestors 'none'`만), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. `/assets/*`는 `max-age=31536000, immutable`.
+- 맥락: 점검 보안·성능 P2. 지금 `/assets/*`가 `max-age=0`이라 매번 다시 묻는다.
+- 변경할 파일: `web/public/_headers` (새 파일, Cloudflare Pages 규칙).
+- 참조: Cloudflare Pages `_headers` 문서(작성 전 확인).
+- 검증: build 뒤 `dist/_headers` 확인, `wrangler pages dev dist`에서 응답 헤더. 운영 반영은 배포 때 curl로.
+- 안 하는 것: 전체 CSP(Google 로그인 스크립트 확인이 필요해 따로), 토큰 저장 위치 바꾸기.
+- 멈춤 조건: `sw.js`·`index.html`에 긴 캐시가 걸리게 되면 멈춘다(새 버전이 안 내려감).
+
+### [x] 98. 낡은 주석·문서, 안 쓰는 코드 정리
+- 완료(2026-12-08): `med-name.ts`·`dur.ts` 주석, `.env.example` Cloudflare 기준, `DESIGN.md` 빠른 메뉴 타일 → 지금 홈 구성, README DUR 제약(70 결과). 안 쓰는 `info` 상태·안내 띠, CSS 6개(`notice--success`, `tag--danger`, `result-item__name`, `glance__row`, `family-empty__desc`, `--gap`). `engines: node >=22.18`. 남김: `'safe'` 단계·`status--safe`·`verdict--safe`(CLAUDE.md 초록 문장 결정 대기), 토큰 `--pc-peach-bg`·`--pc-elev-1`(DESIGN.md 디자인 체계에 정의됨).
+- 목표: 점검 문서 P2 5개와 안 쓰는 코드를 정리. `med-name.ts:5` 주석을 실제 동작(띄어쓰기 바꿈)에 맞게 함수 위로, `dur.ts:13-17` `DurSet` 주석에 `odsn`, `web/.env.example:26-29` 배포 안내를 Cloudflare Pages로, `DESIGN.md` 홈 "2열 빠른 메뉴 타일"을 지금 홈(바코드 버튼·내 약 카드·TV 줄)으로, `web/README.md:83` DUR 시간 초과 제약을 70 이후로. 안 쓰는 `use-search.ts` `info`(쓰는 곳 확인 뒤), CSS 클래스·토큰(grep으로 0회 확인된 것만), `package.json` `engines: node >=22.18`.
+- 맥락: 점검 주석과 문서·코드 구조·테스트 P2.
+- 변경할 파일: 위 파일들.
+- 검증: typecheck·check·build, 지운 CSS 클래스는 `src/` 전체 grep 0회.
+- 안 하는 것: `lib/dialog.tsx`가 컴포넌트를 import하는 구조 바꾸기, `FamilyPage.tsx` 나누기(따로).
+- 멈춤 조건: 안 쓰는 줄 알았는데 쓰는 곳이 나오면 남긴다.
+
+**뺀 것 (사용자 결정 필요):** 식약처 중계가 Origin 없는 요청을 받는 문제(막으면 오래된 폰 Safari의 같은 출처 요청이 막힐 수 있고, KV 횟수 제한은 무료 쓰기 한도 1000회/일을 넘김), `public/feasibility.html` 지우기, 전체 CSP, 케어 카드 색띠·목록 주 버튼 위계·금기 창 버튼 색(디자인), 목록과 상세의 버튼 순서, `FamilyPage.tsx` 나누기, CI·git 훅.
 
 > **90~92: 점검 남은 P1 (2026-12-05 계획·승인, 완료).** 근거 `.audit/20261204T1414Z-audit.md` P1 2건. 순서: 90 바코드 화면 미리 받기 미루기 → 잼 → 91 첫 화면 글꼴(재 보고 방법 고름) → 92 db.ts 캐시 주석. 브랜치 `perf/first-paint`, 작업별 커밋, PR 하나.
 >
