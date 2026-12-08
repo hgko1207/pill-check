@@ -15,8 +15,8 @@ interface Props {
   hfFailed: boolean
   /** 종류별 10건까지만 받아 전체보다 적게 왔다 */
   truncated: boolean
-  /** 이미 내 약에 있는 품목코드 */
-  registeredIds: Set<string>
+  /** 이미 내 약에 있는 제품인가 */
+  isRegistered: (item: SearchResultWithRaw) => boolean
   /** 이 줄의 작업이 0.3초 넘게 걸리는 중 (스피너) */
   showPending: string | null
   onOpenDetail?: (target: DetailTarget) => void
@@ -32,7 +32,7 @@ export function SearchResults({
   drugFailed,
   hfFailed,
   truncated,
-  registeredIds,
+  isRegistered: isMine,
   showPending,
   onOpenDetail,
   onCheck,
@@ -41,7 +41,7 @@ export function SearchResults({
   /** 검색 결과 한 줄: 이름(크게) / 용량 / 성분, 영양제는 이름 / 제조. 누르면 상세, 아래 버튼 둘 */
   function renderResult(item: SearchResultWithRaw) {
     const isPending = showPending === item.id
-    const isRegistered = registeredIds.has(item.id)
+    const isRegistered = isMine(item)
     // 상세 아래 버튼: 상세를 닫고 이 줄의 버튼과 같은 동작
     const actions = {
       onCheck: () => onCheck(item),

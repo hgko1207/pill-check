@@ -4,7 +4,7 @@
 // Node 22.18+/24 (타입 제거로 .ts를 바로 import).
 // 실행: node scripts/gate-search/check-judge.mjs   → 기대와 다르면 exit 1
 import { conflictsOf, judgeBeforeFetch, judgeWithMeds, pairsAmong, querySeqsFor } from '../../web/src/lib/dur-judge.ts'
-import { isDuplicateMed, matchBarcode } from '../../web/src/lib/med-rules.ts'
+import { isDuplicateMed, isSameProduct, matchBarcode } from '../../web/src/lib/med-rules.ts'
 
 let failed = 0
 function expect(label, actual, want) {
@@ -160,6 +160,23 @@ expect('같은 품목코드', isDuplicateMed([norvir], { ...norvir, itemName: '�
 expect('영양제 같은 이름(띄어쓰기·회사 표기 다름)', isDuplicateMed([med('healthfood', '1', '(주)눈건강 루테인')], med('healthfood', '2', '눈건강루테인')), true)
 expect('의약품 같은 이름 다른 품목코드는 막지 않음', isDuplicateMed([med('drug', '1', '타이레놀정')], med('drug', '2', '타이레놀정')), false)
 expect('다른 제품', isDuplicateMed([norvir, luteinA], luteinB), false)
+expect('종류가 다르면 번호가 같아도 막지 않음', isDuplicateMed([med('drug', '1', '가')], med('healthfood', '1', '나')), false)
+
+// 15) 같은 제품 판단 하나로 (plan.md 99): 목록 "이미 내 약", 약 궁합의 자기 자신 빼기도 같은 규칙
+const side15 = (m) => ({ kind: m.kind, id: m.itemSeq, name: m.itemName })
+const oldLutein = med('healthfood', '20040115', '눈건강 루테인', '마리골드꽃추출물(루테인)') // 2026-11-11 전 등록분: 번호가 허가일자
+expect('영양제 같은 이름 다른 번호 → 같은 제품', isSameProduct(side15(oldLutein), side15(luteinB)), true)
+expect('의약품 같은 이름 다른 번호 → 다른 제품', isSameProduct(side15(med('drug', '1', '타이레놀정')), side15(med('drug', '2', '타이레놀정'))), false)
+expect('종류 다르고 번호 같음 → 다른 제품', isSameProduct(side15(med('drug', '1', '가')), side15(med('healthfood', '1', '가'))), false)
+expect('빈 번호끼리 → 다른 제품', isSameProduct(side15(med('drug', '', '가')), side15(med('drug', '', '나'))), false)
+expect('빈 이름 영양제끼리 → 다른 제품', isSameProduct(side15(med('healthfood', '1', '')), side15(med('healthfood', '2', ''))), false)
+expect(
+  '옛 등록 영양제를 다시 확인 → 이미 내 약, 비교할 다른 내 약 없음',
+  { ...pick(judgeBeforeFetch(product(luteinB), [oldLutein])), already: judgeBeforeFetch(product(luteinB), [oldLutein]).alreadyRegistered },
+  { level: 'unknown', title: '비교할 다른 내 약이 없어요', already: true },
+)
+const selfOverlap = judgeWithMeds(product(luteinB), [oldLutein, vitd], got())
+expect('옛 등록 영양제와 자기 자신을 겹친다고 하지 않음', [selfOverlap.title, selfOverlap.overlap], [noOverlap.title, { 'healthfood:2004003': [] }])
 
 console.log(failed === 0 ? '\n모두 통과' : `\n실패 ${failed}건`)
 process.exit(failed === 0 ? 0 : 1)

@@ -387,6 +387,29 @@
 
 ## 완료
 
+### [x] 99. "이미 내 약에 있는 같은 제품" 판단을 한 곳으로
+- 목표: 2026-11-11 전에 등록한 영양제(번호가 허가일자)나 대표 신고번호가 바뀐 영양제를 다시 검색해도 목록에 "이미 내 약"이 붙고 "내 약에 등록"이 안 보인다. 약 궁합을 보면 자기 자신과 비교하지 않아 노랑 "같은 성분이 겹쳐요"가 안 나오고, 결과의 그 줄은 "확인한 제품"(self)이다.
+- 맥락: 전체 점검 2026-12-08 P1(코드 구조). 같은 제품 판단이 네 곳(`med-rules.ts` `isDuplicateMed`, `dur-match.ts` `isSameProduct`, `SearchScreen.tsx:119` `registeredIds`, `ResultSheet.tsx:88`)에 따로 있고, 등록만 영양제 같은 이름을 같은 제품으로 본다.
+- 변경할 파일:
+  - `web/src/lib/med-rules.ts` — `isSameProduct(a, b)`를 여기로 옮겨 규칙 하나로: 종류가 같고 (번호가 같거나, 영양제면 `normName` 이름이 같음). `isDuplicateMed`는 이 함수로 다시 쓴다(종류가 다르면 번호가 같아도 다른 제품)
+  - `web/src/lib/dur-match.ts` — 자기 `isSameProduct`를 지우고 `./med-rules.ts`에서 가져와 다시 내보낸다(부르는 곳은 그대로). 머리 주석 "import 없이 둔다"를 고친다
+  - `web/src/components/SearchScreen.tsx`, `SearchResults.tsx` — `registeredIds: Set<string>` 대신 결과 한 줄이 이미 내 약인지 `isSameProduct`로 묻는 함수를 넘긴다
+  - `web/src/components/ResultSheet.tsx` — `self` 판단을 `isSameProduct`로
+- 참조: `med-rules.ts`의 `normName`, `dur-judge.ts`의 `toSide`·`productSideOf`
+- 검증: typecheck, check, build. `check-judge.mjs`에 `isSameProduct` 경우 추가(영양제 같은 이름 다른 번호 → 같음, 의약품 같은 이름 다른 번호 → 다름, 종류 다르고 번호 같음 → 다름, 빈 번호 → 다름) + `judgeAmong`/약 궁합에서 같은 이름 영양제가 자기와 겹친다고 나오지 않는지. 헤드리스로 옛 형식 영양제를 IndexedDB에 넣고 검색·약 궁합 화면 확인
+- 안 하는 것: 이미 저장된 옛 등록분의 번호를 새 번호로 바꾸기(DB 스키마·`upgrade()`), 의약품 이름 비교
+- 완료(2026-12-09): `med-rules.ts` `isSameProduct` 하나로 모으고 네 곳이 이를 쓴다. `check-judge` 11건 추가(고치기 전 규칙에서는 실패). 헤드리스로 옛 형식(번호 20040115) 영양제를 넣고 "루테인" 검색: 목록에 "이미 내 약"만 있고 등록 버튼 없음, 약 궁합에서 그 줄은 "이미 내 약에 있는 제품이에요"이고 다른 내 약(비타민D)하고만 비교. 검색 결과도 이미 같은 이름 영양제를 한 줄로 묶어(`groupSameName`) 멈춤 조건에 걸리는 새 경우는 없었다
+- 멈춤 조건: 같은 이름으로 묶으면 실제로 다른 영양제(회사가 다른 같은 이름)가 "이미 내 약"으로 잘못 보이는 경우가 확인되면 멈추고 묻는다
+
+### [x] 100. 다크 모드 주 버튼을 누른 뒤에도 글자가 읽히게
+- 목표: 다크 모드에서 `.btn--primary`에 hover가 걸려도(휴대폰은 누른 뒤 hover가 남는다) 글자 대비가 4.5:1 이상. 밝은 모드 모양은 그대로.
+- 맥락: 전체 점검 2026-12-08 P1(접근성). `App.css:378` hover 바탕이 `--pc-primary-deep`인데 다크에서는 연보라(#B6B9F8)라 흰 글자가 1.86:1.
+- 변경할 파일: `web/src/App.css` — hover 전용 토큰 `--pc-primary-hover`를 두고(밝은 모드는 지금 `--pc-primary-deep` 값, 다크는 흰 글자와 4.5:1 넘는 진한 남보라), `.btn--primary:hover`가 이 토큰을 쓴다. 다크 값은 대비를 계산해 주석에 적는다
+- 참조: `App.css` 다크 블록의 대비 주석(`--pc-chevron` 등)
+- 검증: build, 헤드리스 다크 모드에서 hover 상태 계산 색으로 대비 확인, 밝은 모드 hover 색이 그대로인지 확인
+- 안 하는 것: 다른 버튼 종류, `--pc-primary-deep`을 쓰는 글자색들
+- 완료(2026-12-09): `--pc-primary-hover` 토큰(밝은 #3A3EB0 그대로, 다크 #4A4FD0). 헤드리스 강제 hover로 계산 색 확인: 다크 hover 흰 글자 6.32:1(전 1.86:1), 밝은 hover 그대로 8.41:1
+
 > **93~98: 점검(.audit/20261204T1414Z, 86/100) P2 묶음 (2026-12-06 계획, 12-08 승인·완료).** 사용자 결정 없이 고칠 수 있는 것만 골랐다. 브랜치 `fix/audit-p2` 하나에 작업별 커밋, 끝나면 전체 점검 다시. 결정이 필요해 뺀 것은 맨 아래 "뺀 것".
 
 ### [x] 93. 바코드 화면 코드를 못 받아도 앱이 멈추지 않게

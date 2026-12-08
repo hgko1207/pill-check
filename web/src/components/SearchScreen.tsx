@@ -5,6 +5,7 @@ import { adaptDrug, type DrugWithRaw, type SearchResultWithRaw } from '../lib/se
 import { useSearch } from '../lib/use-search'
 import { addMedication, listMedications } from '../lib/db'
 import { checkInteraction, type AmongResult } from '../lib/dur'
+import { isSameProduct } from '../lib/med-rules'
 import { friendlyError } from '../lib/errors'
 import { useDialog } from '../lib/dialog'
 import type { InteractionResult, UnifiedSearchResult } from '../lib/types'
@@ -116,7 +117,9 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     if (rootSignal) setInteractionContext(null)
   }, [rootSignal])
 
-  const registeredIds = new Set(registered.map((m) => m.itemSeq))
+  // 이미 내 약에 있는 제품인가: 등록·약 궁합과 같은 규칙 (plan.md 99)
+  const isRegistered = (item: UnifiedSearchResult) =>
+    registered.some((m) => isSameProduct({ kind: m.kind, id: m.itemSeq, name: m.itemName }, item))
 
   // 상자 바코드는 의약품만 찾을 수 있다. 영양제 바코드는 식품안전나라 바코드 서비스 활용신청 승인 뒤에 연결한다.
   // 못 찾았거나 실패하면 바코드 화면이 그 자리에서 안내하고, 찾았을 때만 화면을 닫고 결과를 보여 준다
@@ -310,7 +313,7 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
           drugFailed={drugFailed}
           hfFailed={hfFailed}
           truncated={truncated}
-          registeredIds={registeredIds}
+          isRegistered={isRegistered}
           showPending={showPending}
           onOpenDetail={onOpenDetail}
           onCheck={(item) => void handleCheck(item)}
