@@ -36,6 +36,27 @@
 > - 영양제 바코드 API(식품안전나라 C005·I2570)는 활용신청이 필요하고 자료가 2018~2021년쯤에서 멈춤. 71~78 범위 밖.
 > - 아버님 폰이 "더 크게" 보이는 진짜 원인은 아직 모름(앱 큰 글씨 / 크롬 기본 확대 / 삼성 화면 크기). 74 시작 전에 확인한다.
 
+### [ ] 99. "이미 내 약에 있는 같은 제품" 판단을 한 곳으로
+- 목표: 2026-11-11 전에 등록한 영양제(번호가 허가일자)나 대표 신고번호가 바뀐 영양제를 다시 검색해도 목록에 "이미 내 약"이 붙고 "내 약에 등록"이 안 보인다. 약 궁합을 보면 자기 자신과 비교하지 않아 노랑 "같은 성분이 겹쳐요"가 안 나오고, 결과의 그 줄은 "확인한 제품"(self)이다.
+- 맥락: 전체 점검 2026-12-08 P1(코드 구조). 같은 제품 판단이 네 곳(`med-rules.ts` `isDuplicateMed`, `dur-match.ts` `isSameProduct`, `SearchScreen.tsx:119` `registeredIds`, `ResultSheet.tsx:88`)에 따로 있고, 등록만 영양제 같은 이름을 같은 제품으로 본다.
+- 변경할 파일:
+  - `web/src/lib/med-rules.ts` — `isSameProduct(a, b)`를 여기로 옮겨 규칙 하나로: 종류가 같고 (번호가 같거나, 영양제면 `normName` 이름이 같음). `isDuplicateMed`는 이 함수로 다시 쓴다(종류가 다르면 번호가 같아도 다른 제품)
+  - `web/src/lib/dur-match.ts` — 자기 `isSameProduct`를 지우고 `./med-rules.ts`에서 가져와 다시 내보낸다(부르는 곳은 그대로). 머리 주석 "import 없이 둔다"를 고친다
+  - `web/src/components/SearchScreen.tsx`, `SearchResults.tsx` — `registeredIds: Set<string>` 대신 결과 한 줄이 이미 내 약인지 `isSameProduct`로 묻는 함수를 넘긴다
+  - `web/src/components/ResultSheet.tsx` — `self` 판단을 `isSameProduct`로
+- 참조: `med-rules.ts`의 `normName`, `dur-judge.ts`의 `toSide`·`productSideOf`
+- 검증: typecheck, check, build. `check-judge.mjs`에 `isSameProduct` 경우 추가(영양제 같은 이름 다른 번호 → 같음, 의약품 같은 이름 다른 번호 → 다름, 종류 다르고 번호 같음 → 다름, 빈 번호 → 다름) + `judgeAmong`/약 궁합에서 같은 이름 영양제가 자기와 겹친다고 나오지 않는지. 헤드리스로 옛 형식 영양제를 IndexedDB에 넣고 검색·약 궁합 화면 확인
+- 안 하는 것: 이미 저장된 옛 등록분의 번호를 새 번호로 바꾸기(DB 스키마·`upgrade()`), 의약품 이름 비교
+- 멈춤 조건: 같은 이름으로 묶으면 실제로 다른 영양제(회사가 다른 같은 이름)가 "이미 내 약"으로 잘못 보이는 경우가 확인되면 멈추고 묻는다
+
+### [ ] 100. 다크 모드 주 버튼을 누른 뒤에도 글자가 읽히게
+- 목표: 다크 모드에서 `.btn--primary`에 hover가 걸려도(휴대폰은 누른 뒤 hover가 남는다) 글자 대비가 4.5:1 이상. 밝은 모드 모양은 그대로.
+- 맥락: 전체 점검 2026-12-08 P1(접근성). `App.css:378` hover 바탕이 `--pc-primary-deep`인데 다크에서는 연보라(#B6B9F8)라 흰 글자가 1.86:1.
+- 변경할 파일: `web/src/App.css` — hover 전용 토큰 `--pc-primary-hover`를 두고(밝은 모드는 지금 `--pc-primary-deep` 값, 다크는 흰 글자와 4.5:1 넘는 진한 남보라), `.btn--primary:hover`가 이 토큰을 쓴다. 다크 값은 대비를 계산해 주석에 적는다
+- 참조: `App.css` 다크 블록의 대비 주석(`--pc-chevron` 등)
+- 검증: build, 헤드리스 다크 모드에서 hover 상태 계산 색으로 대비 확인, 밝은 모드 hover 색이 그대로인지 확인
+- 안 하는 것: 다른 버튼 종류, `--pc-primary-deep`을 쓰는 글자색들
+
 ### [ ] 71. 바코드 인식 개선 (흐림·안 읽힘)
 - 구현(2026-11-28), **실기기 확인 남음**: `BarcodeScanner.tsx` qrbox 제거, 형식 4개(EAN-13·EAN-8·UPC-A·CODE-128), `videoConstraints`(후면·1920×1080 희망·연속 초점), torch 지원 시 `ScanSheet.tsx` "손전등 켜기/끄기"(56px), 안내 문구. **계획과 달라진 점**: 라이브러리 소스를 보니 qrbox를 빼도 해상도는 그대로였다 — 카메라 칸의 *배치 폭*(폰 400px 안팎) 크기 캔버스에서 읽는다(`html5-qrcode/src/html5-qrcode.ts` `setupUi`·`createVideoElement`). 그래서 칸을 3배 폭으로 배치하고 `transform: scale(1/3)`로 보이게 했다(`LAYOUT_SCALE`). 안드로이드는 라이브러리가 이 큰 그림을 내장 BarcodeDetector로 넘긴다. 따로 내장 인식기 반복을 붙이는 안은 이것으로 필요 없어져 뺐다.
   - 측정(헤드리스 크롬 + 가짜 카메라 y4m 1280×720, EAN-13, 412px, 회당 초): 바코드가 영상 폭의 15%·22%·30%·37%·44%·74%일 때 — 고치기 전 `X·?·X·X·0.17·X`(74%는 가운데 칸 밖으로 잘림, 15·22%는 안 잼), 고친 뒤 모두 0.16~0.40. 운영 빌드(preview)도 같음. 개발 모드는 StrictMode로 영상이 두 개 생기지만 운영 빌드는 하나. 열고 닫기 10번(0~3초 간격) 앱 정상, 남은 영상 0, 다시 열면 켜짐. 콘솔에 라이브러리의 `play() interrupted` AbortError 1건(앱 영향 없음). typecheck·build 통과.
