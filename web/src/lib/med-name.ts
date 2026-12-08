@@ -2,7 +2,6 @@
  * 의약품 허가 이름을 세 줄로 나눈다 (시안 E, plan.md 75).
  * "아모디핀에스정5/50밀리그램(암로디핀캄실산염,로사르탄칼륨)" → 이름 "아모디핀에스정" / 용량 "5/50밀리그램" / 성분 "암로디핀캄실산염, 로사르탄칼륨"
  * 한 덩어리로 보이면 큰 글씨에서 두세 줄로 꺾여 어디까지가 이름인지 알기 어려웠다.
- * 글자를 바꾸거나 빼지 않고 자리만 나눈다. 규칙에 안 맞으면 전체를 이름으로 둔다.
  */
 export interface MedNameParts {
   name: string
@@ -20,6 +19,10 @@ const DOSE_AT_END = new RegExp(`^(.*?\\D)\\s*(${NUM}(?:\\s*/\\s*${NUM})*\\s*${UN
 const TRAILING_PAREN = /^(.*\S)\s*[(（]([^()（）]*)[)）]\s*$/
 const NOTE = /^(수출용|수출명\s*[:：].*)$/
 
+/**
+ * 글자는 빼지 않고 자리만 나눈다. 띄어쓰기만 고친다: 용량 안 공백은 지우고("5 / 50 mg" → "5/50mg"),
+ * 성분은 쉼표 뒤를 띄운다. 규칙에 안 맞으면 전체를 이름으로 둔다
+ */
 export function splitMedName(full: string): MedNameParts {
   let rest = full.trim()
   const notes: string[] = []

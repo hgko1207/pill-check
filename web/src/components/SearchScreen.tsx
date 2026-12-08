@@ -68,7 +68,6 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
     drugFailed,
     hfFailed,
     warn,
-    info,
     search: handleSearch,
     showScanResults,
     clear,
@@ -262,7 +261,6 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
       <SearchNotices
         error={error}
-        info={info}
         warn={warn}
         drugFailed={drugFailed}
         hfFailed={hfFailed}

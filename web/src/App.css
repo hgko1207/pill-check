@@ -528,8 +528,6 @@ button.row:active, a.row:active { background: var(--pc-pressed); }
 .elderly-box__more .disclosure__summary::after { border-color: currentColor; }
 .notice--warn > svg { color: var(--pc-warn); }
 .notice--info { background: var(--pc-primary-soft); color: var(--pc-primary-deep); }
-.notice--success { background: var(--pc-safe-bg); color: var(--pc-safe-ink); }
-.notice--success > svg { color: var(--pc-safe); }
 
 /* 작은 꼬리표 */
 .tag {
@@ -545,7 +543,6 @@ button.row:active, a.row:active { background: var(--pc-pressed); }
   white-space: nowrap;
 }
 .tag--primary { background: var(--pc-primary-soft); color: var(--pc-primary-deep); }
-.tag--danger { background: var(--pc-danger-bg); color: var(--pc-danger-ink); }
 
 /* 선택 칩 */
 .chip {
@@ -644,7 +641,6 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
 /* 검색 결과 줄 */
 .result-item + .result-item { border-top: 1px solid var(--pc-divider); }
 .result-item__main { padding-bottom: 8px; }
-.result-item__name { display: block; }
 .result-item__main .row__sub { display: block; }
 .result-item__actions {
   display: flex;
@@ -694,11 +690,6 @@ html[data-theme='dark'] .row__title--link { color: var(--pc-primary-deep); }
 .disclosure[open] > .disclosure__summary::after { transform: rotate(225deg) translateY(-1px); }
 
 /* 상세: 한눈에 보기 (식약처 원문 앞부분) */
-.glance__row + .glance__row {
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--pc-divider);
-}
 /* 묻는 말 제목: 아이콘 + 22px 굵게. 훑어보는 눈이 여기서 멈춘다 */
 .glance__head {
   margin: 0 0 10px;
@@ -1279,7 +1270,6 @@ html[data-theme='dark'] .segmented__btn[aria-checked='true'] { background: var(-
 .family-off { opacity: 0.45; }
 .family-off__title { color: var(--pc-text-subtle); }
 .family-entry { margin-top: 10px; }
-.family-empty__desc--gap { margin-top: 14px; }
 
 /* 그룹 칩 (시안 ③): 가로로 넘치면 옆으로 밀어서 본다 */
 .family-chips {
@@ -1319,7 +1309,6 @@ html[data-theme='dark'] .segmented__btn[aria-checked='true'] { background: var(-
 .family-notice { margin: 0 var(--pc-gutter); }
 /* 메일 주소는 하이픈에서 끊지 않고, 너무 길 때만 아무 곳에서나 줄을 바꾼다 */
 .family-email { margin-top: 0; word-break: normal; overflow-wrap: anywhere; hyphens: none; }
-.family-empty__desc { margin: 0; font-size: var(--fs-body); line-height: 1.55; color: var(--pc-text-muted); }
 
 /* 그룹 만들기·초대 패널 */
 .family-panel {

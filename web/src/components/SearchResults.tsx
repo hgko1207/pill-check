@@ -169,7 +169,6 @@ export function SearchResults({
 
 interface NoticeProps {
   error: string | null
-  info: string | null
   warn: string | null
   drugFailed: boolean
   hfFailed: boolean
@@ -180,7 +179,7 @@ interface NoticeProps {
 }
 
 /** 검색 위 안내 띠: 의약품 실패는 오류, 영양제만 실패는 경고. 요청이 실패했으면 "다시 찾기" (plan.md 79) */
-export function SearchNotices({ error, info, warn, drugFailed, hfFailed, searchedTerm, loading, onRetry }: NoticeProps) {
+export function SearchNotices({ error, warn, drugFailed, hfFailed, searchedTerm, loading, onRetry }: NoticeProps) {
   return (
     <>
       {error && (
@@ -199,12 +198,6 @@ export function SearchNotices({ error, info, warn, drugFailed, hfFailed, searche
               </button>
             )}
           </span>
-        </div>
-      )}
-      {info && !error && (
-        <div className="notice notice--info" role="status">
-          <Info aria-hidden="true" />
-          <span>{info}</span>
         </div>
       )}
       {warn && !error && (
