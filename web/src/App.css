@@ -54,6 +54,7 @@
 
   --pc-primary: #4A4FD0;
   --pc-primary-deep: #3A3EB0;
+  --pc-primary-hover: #3A3EB0; /* 주 버튼 hover 바탕. 흰 글자 8.41:1 */
   --pc-primary-soft: #EEECFB;
   --pc-primary-on: #FFFFFF;
 
@@ -107,6 +108,8 @@ html[data-theme='dark'] {
 
   --pc-primary: #5B60E6;
   --pc-primary-deep: #B6B9F8;
+  /* 주 버튼 hover 바탕. 다크의 deep(연보라)은 글자색용이라 흰 글자와 1.86:1이다. 한 단계 진하게: 흰 글자 6.32:1 (plan.md 100) */
+  --pc-primary-hover: #4A4FD0;
   --pc-primary-soft: #2B2D52;
   --pc-primary-on: #FFFFFF;
 
@@ -375,7 +378,7 @@ input { caret-color: var(--pc-primary); }
 .btn svg { width: 22px; height: 22px; flex: none; }
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
-.btn--primary:hover { background: var(--pc-primary-deep); }
+.btn--primary:hover { background: var(--pc-primary-hover); }
 .btn--secondary { background: var(--pc-primary-soft); color: var(--pc-primary-deep); }
 .btn--plain { background: var(--pc-surface); color: var(--pc-text); border: 1px solid var(--pc-border); }
 .btn--plain:active { background: var(--pc-pressed); }
