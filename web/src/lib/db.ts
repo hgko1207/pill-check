@@ -13,6 +13,11 @@ export interface RegisteredMedication {
   manufacturer?: string
   /** drug: MAIN_ITEM_INGR/MAIN_INGR · healthfood: RAWMTRL_NM (원료성분) */
   mainIngredient?: string
+  /**
+   * healthfood: 개별인정·기타 신고 원료 (plan.md 101). 빈 글은 "없음", 칸 자체가 없으면 이 칸이 생기기 전 등록분이라 모름.
+   * 색인이 아니라 DB 버전은 올리지 않는다. 대조·가족 올리기는 읽지 않는다
+   */
+  extraIngredient?: string
   registeredAt: number
 }
 

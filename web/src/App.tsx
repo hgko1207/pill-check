@@ -184,6 +184,7 @@ function AppContent() {
             </header>
             <RegisteredList
               refreshSignal={refreshSignal}
+              rootSignal={rootSignal}
               onChange={() => setRefreshSignal((n) => n + 1)}
               onAdd={() => goTo('check')}
               setDetail={setDetailTarget}

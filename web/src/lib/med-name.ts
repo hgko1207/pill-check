@@ -13,9 +13,9 @@ export interface MedNameParts {
 }
 
 const UNIT = '(?:밀리그램|밀리그람|마이크로그램|밀리리터|그램|mg|㎎|mcg|μg|㎍|g|mL|ml|㎖|%|퍼센트|IU|국제단위|단위)'
-const NUM = '\\d+(?:[.,]\\d+)?'
+const NUM = '\\d+(?:,\\d{3})*(?:[.,]\\d+)?' // 천 단위 쉼표는 여러 번 ("1,000,000단위")
 // 끝에 붙은 용량: "500밀리그람", "5/50밀리그램", "2.5mg", "100mg/2mL"
-const DOSE_AT_END = new RegExp(`^(.*?\\D)\\s*(${NUM}(?:\\s*/\\s*${NUM})*\\s*${UNIT}(?:\\s*/\\s*(?:${NUM})?\\s*${UNIT})?)$`, 'i')
+const DOSE_AT_END = new RegExp(`^(.*?\\D)\\s*(${NUM}(?:\\s*/\\s*${NUM})*\\s*${UNIT}(?:\\s*/\\s*(?:${NUM})?\\s*${UNIT})*)$`, 'i')
 const TRAILING_PAREN = /^(.*\S)\s*[(（]([^()（）]*)[)）]\s*$/
 const NOTE = /^(수출용|수출명\s*[:：].*)$/
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { ChevronRight, Plus, Presentation } from 'lucide-react'
+import { ShowMedsSheet } from './ShowMedsSheet'
 import {
   listMedications,
   removeMedication,
@@ -25,10 +26,15 @@ interface Props {
   setDetail?: Dispatch<SetStateAction<DetailTarget>>
   /** 내 약끼리 대조 결과를 홈 요약에 나눠 준다. 어느 갱신 신호의 결과인지 같이 (plan.md 78) */
   onAmongResult?: (signal: number, result: AmongResult) => void
+  /** 지금 탭을 다시 누를 때마다 바뀐다 */
+  rootSignal?: number
 }
 
-export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult }: Props) {
+export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult, rootSignal = 0 }: Props) {
   const [meds, setMeds] = useState<RegisteredMedication[]>([])
+  // 의사·약사에게 보여 주는 화면 (plan.md 101). 연 때의 rootSignal을 들고 있어, 지금 탭을 다시 누르면 닫힌다
+  const [shownAt, setShownAt] = useState<number>()
+  const closeShow = useCallback(() => setShownAt(undefined), [])
   // 뺀 뒤 초점을 줄 자리 (뺀 줄의 순서). 줄이 사라지면 초점이 문서 처음으로 가 버렸다 (plan.md 96)
   const refocusAt = useRef<number | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -204,6 +210,12 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
 
   return (
     <>
+      <div className="block-actions">
+        <button type="button" className="btn btn--primary" onClick={() => setShownAt(rootSignal)}>
+          <Presentation aria-hidden="true" /> 의사·약사에게 보여&nbsp;주기
+        </button>
+      </div>
+      {shownAt === rootSignal && <ShowMedsSheet meds={meds} onClose={closeShow} />}
       <MedsDurNotice result={dur} page status={durStatus} onRetry={() => checkAmong(meds)} />
       <h2 className="group-label">
         등록한 약 <span className="num">{meds.length}</span>/{MAX_MEDICATIONS}

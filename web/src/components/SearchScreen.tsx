@@ -4,6 +4,7 @@ import { searchDrugByBarcode } from '../lib/nedrug-api'
 import { adaptDrug, type DrugWithRaw, type SearchResultWithRaw } from '../lib/search-results'
 import { useSearch } from '../lib/use-search'
 import { addMedication, listMedications } from '../lib/db'
+import { extraIngredientOf } from '../lib/show-meds'
 import { checkInteraction, type AmongResult } from '../lib/dur'
 import { isSameProduct } from '../lib/med-rules'
 import { friendlyError } from '../lib/errors'
@@ -166,6 +167,7 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
         itemName: item.name,
         manufacturer: item.manufacturer,
         mainIngredient: item.ingredient,
+        extraIngredient: item.kind === 'healthfood' ? extraIngredientOf(item.raw) : undefined,
       })
       const list = await listMedications()
       setRegistered(list)

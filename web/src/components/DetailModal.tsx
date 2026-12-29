@@ -197,9 +197,9 @@ function SavedMedDetail({ target }: { target: SavedMedTarget }) {
         </>
       )}
 
-      {med.kind === 'healthfood' && med.mainIngredient && (
+      {med.kind === 'healthfood' && (med.mainIngredient || med.extraIngredient) && (
         <DetailSection heading="원료">
-          <p className="detail-text">{med.mainIngredient}</p>
+          <p className="detail-text">{[med.mainIngredient, med.extraIngredient].filter(Boolean).join(', ')}</p>
         </DetailSection>
       )}
     </article>

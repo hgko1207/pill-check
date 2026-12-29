@@ -14,6 +14,7 @@ const CHECKS = [
   'check-efficacy.mjs',
   'check-judge.mjs',
   'check-search-results.mjs',
+  'check-show-meds.mjs',
 ]
 
 const here = dirname(fileURLToPath(import.meta.url))
