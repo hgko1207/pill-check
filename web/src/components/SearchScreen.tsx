@@ -90,16 +90,24 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
   const [actionPending, setActionPending] = useState<string | null>(null)
   // 금방 끝나는 작업(저장된 DUR 결과 등)에서 스피너가 번쩍이지 않게, 0.3초가 넘을 때만 보여 준다
   const showPending = useDelayed(actionPending, 300)
-  const [registered, setRegistered] = useState<RegisteredMedication[]>([])
+  // 아직 못 읽었으면 undefined. 빈 목록과 섞으면 "등록한 약이 없어요"로 잘못 말한다 (plan.md 103)
+  const [registered, setRegistered] = useState<RegisteredMedication[]>()
+  const [medsFailed, setMedsFailed] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const { toast } = useDialog()
   const warnConflictsWith = useConflictWarning(onShowMeds)
 
   useEffect(() => {
     let cancelled = false
-    listMedications().then((list) => {
-      if (!cancelled) setRegistered(list)
-    })
+    listMedications()
+      .then((list) => {
+        if (cancelled) return
+        setRegistered(list)
+        setMedsFailed(false)
+      })
+      .catch(() => {
+        if (!cancelled) setMedsFailed(true)
+      })
     return () => {
       cancelled = true
     }
@@ -120,7 +128,7 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
 
   // 이미 내 약에 있는 제품인가: 등록·약 궁합과 같은 규칙 (plan.md 99)
   const isRegistered = (item: UnifiedSearchResult) =>
-    registered.some((m) => isSameProduct({ kind: m.kind, id: m.itemSeq, name: m.itemName }, item))
+    !!registered?.some((m) => isSameProduct({ kind: m.kind, id: m.itemSeq, name: m.itemName }, item))
 
   // 상자 바코드는 의약품만 찾을 수 있다. 영양제 바코드는 식품안전나라 바코드 서비스 활용신청 승인 뒤에 연결한다.
   // 못 찾았거나 실패하면 바코드 화면이 그 자리에서 안내하고, 찾았을 때만 화면을 닫고 결과를 보여 준다
@@ -171,6 +179,7 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
       })
       const list = await listMedications()
       setRegistered(list)
+      setMedsFailed(false)
       toast(`${item.name} 내\u00A0약에 등록했어요.`, 'success')
       onMedicationsChanged?.()
       void warnConflictsWith(item, list)
@@ -288,7 +297,13 @@ export function SearchScreen({ onMedicationsChanged, refreshSignal, onOpenDetail
             </button>
           </div>
 
-          <HomeMedsCard registered={registered} among={among} onShowMeds={onShowMeds} />
+          <HomeMedsCard
+            registered={registered}
+            failed={medsFailed}
+            among={among}
+            onShowMeds={onShowMeds}
+            onReload={onMedicationsChanged}
+          />
 
           <div className="group home-tv">
             <button type="button" className="row" aria-haspopup="dialog" onClick={() => setTvOpen(true)}>

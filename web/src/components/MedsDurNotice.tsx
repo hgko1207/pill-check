@@ -5,6 +5,13 @@ import { pairLabel, shortMedName } from '../lib/med-name'
 /** 내 약끼리 대조 진행 상태 (내 약 탭, plan.md 83) */
 export type AmongStatus = 'idle' | 'checking' | 'failed'
 
+/** 내 약 탭의 지금 대조 상태. 상세 화면도 이것을 그대로 본다 (plan.md 103) */
+export interface MedsCheck {
+  result: AmongResult | undefined
+  status: AmongStatus
+  onRetry: () => void
+}
+
 interface Props {
   result: AmongResult | undefined
   /** 내 약 탭에서만: 확인 중·실패 표시 */

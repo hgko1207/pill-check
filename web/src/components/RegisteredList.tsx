@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { ChevronRight, Plus, Presentation } from 'lucide-react'
+import { ChevronRight, CircleAlert, Plus, Presentation } from 'lucide-react'
 import { ShowMedsSheet } from './ShowMedsSheet'
 import {
   listMedications,
@@ -11,11 +11,10 @@ import { useDialog } from '../lib/dialog'
 import { friendlyError } from '../lib/errors'
 import { getDrugBySeq } from '../lib/nedrug-api'
 import { getHealthFoodByReportNo } from '../lib/healthfood-api'
-import { conflictsOf, findConflictsAmong, type AmongResult } from '../lib/dur'
-import { medKey } from '../lib/dur-match'
-import { MedBadge, MedsDurNotice, type AmongStatus } from './MedsDurNotice'
+import { findConflictsAmong, type AmongResult } from '../lib/dur'
+import { MedBadge, MedsDurNotice, type AmongStatus, type MedsCheck } from './MedsDurNotice'
 import { splitMedName } from '../lib/med-name'
-import type { DetailActions, DetailCaution, DetailTarget } from './DetailModal'
+import type { DetailActions, DetailTarget } from './DetailModal'
 
 interface Props {
   refreshSignal?: number
@@ -26,11 +25,13 @@ interface Props {
   setDetail?: Dispatch<SetStateAction<DetailTarget>>
   /** 내 약끼리 대조 결과를 홈 요약에 나눠 준다. 어느 갱신 신호의 결과인지 같이 (plan.md 78) */
   onAmongResult?: (signal: number, result: AmongResult) => void
+  /** 대조 상태가 바뀔 때마다 알린다. 열려 있는 상세가 이것을 본다 (plan.md 103) */
+  onCheckChange?: (check: MedsCheck) => void
   /** 지금 탭을 다시 누를 때마다 바뀐다 */
   rootSignal?: number
 }
 
-export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult, rootSignal = 0 }: Props) {
+export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAmongResult, onCheckChange, rootSignal = 0 }: Props) {
   const [meds, setMeds] = useState<RegisteredMedication[]>([])
   // 의사·약사에게 보여 주는 화면 (plan.md 101). 연 때의 rootSignal을 들고 있어, 지금 탭을 다시 누르면 닫힌다
   const [shownAt, setShownAt] = useState<number>()
@@ -39,6 +40,8 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
   const refocusAt = useRef<number | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const [loading, setLoading] = useState(true)
+  // 목록을 못 읽음. "등록한 약이 없어요"로 보이면 약이 지워진 줄 안다 (plan.md 103)
+  const [loadFailed, setLoadFailed] = useState(false)
   // 내 약끼리 병용금기 (plan.md 61). 대조 전이거나 대조 자체가 실패하면 undefined
   const [dur, setDur] = useState<AmongResult | undefined>()
   // 대조 진행 상태: 확인 중이면 "확인하고 있어요", 실패하면 "확인하지 못했어요 + 다시 확인" (plan.md 83)
@@ -77,15 +80,23 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
     onAmongResultRef.current = onAmongResult
   }, [onAmongResult])
 
+  useEffect(() => {
+    onCheckChange?.({ result: dur, status: durStatus, onRetry: () => checkAmong(meds) })
+  }, [onCheckChange, dur, durStatus, meds, checkAmong])
+
   // "불러오는 중"은 처음 한 번만(초기값). 다시 불러올 때마다 띄우면 목록이 잠깐 사라져 초점이 문서 처음으로 갔다 (plan.md 96)
   useEffect(() => {
     let cancelled = false
     listMedications()
       .then((list) => {
         if (cancelled) return
+        setLoadFailed(false)
         setMeds(list)
         const signal = refreshSignal ?? 0
         checkAmong(list, () => !cancelled, (r) => onAmongResultRef.current?.(signal, r))
+      })
+      .catch(() => {
+        if (!cancelled) setLoadFailed(true)
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -94,6 +105,14 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
       cancelled = true
     }
   }, [refreshSignal, checkAmong])
+
+  /** 다시 읽는다. 버튼이 사라지므로 초점은 첫 줄(없으면 제목)로 */
+  function reload() {
+    setLoadFailed(false)
+    setLoading(true)
+    refocusAt.current = 0
+    onChange?.()
+  }
 
   /**
    * 줄을 누르면 상세를 바로 열고(저장된 내용 + 불러오는 중), 식약처에서 한 건을 다시 받아 바꾼다 (plan.md 73).
@@ -105,32 +124,24 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
     const actions: DetailActions = {
       onRemove: () => void handleRemove(id, med.itemName, med.kind, () => setDetail(null)),
     }
-    const cautions = cautionsFor(med)
     const isSame = (t: DetailTarget) => t?.kind === 'saved' && t.med.id === id
-    setDetail({ kind: 'saved', med, loading: true, actions, cautions })
+    setDetail({ kind: 'saved', med, loading: true, actions })
     try {
       const target: DetailTarget =
         med.kind === 'drug'
-          ? await getDrugBySeq(med.itemSeq).then((raw) => (raw ? { kind: 'drug', raw, actions, cautions } : null))
+          ? await getDrugBySeq(med.itemSeq).then((raw) => (raw ? { kind: 'drug', raw, actions, myMed: med } : null))
           : await getHealthFoodByReportNo(med.itemSeq).then((raw) =>
-              raw ? { kind: 'healthfood', raw, actions, cautions } : null,
+              raw ? { kind: 'healthfood', raw, actions, myMed: med } : null,
             )
-      setDetail((prev) => (isSame(prev) ? (target ?? { kind: 'saved', med, loading: false, actions, cautions }) : prev))
+      setDetail((prev) => (isSame(prev) ? (target ?? { kind: 'saved', med, loading: false, actions }) : prev))
     } catch (e) {
       const onRetry = () => void openDetail(med)
       setDetail((prev) =>
         isSame(prev)
-          ? { kind: 'saved', med, loading: false, error: friendlyError(e), onRetry, actions, cautions }
+          ? { kind: 'saved', med, loading: false, error: friendlyError(e), onRetry, actions }
           : prev,
       )
     }
-  }
-
-  /** 이 약과 부딪치는 다른 내 약 (내 약끼리 대조 결과에서). 대조 전이면 빈 목록 */
-  function cautionsFor(med: RegisteredMedication): DetailCaution[] {
-    const key = medKey({ kind: med.kind, id: med.itemSeq })
-    return conflictsOf(dur?.conflicts, { kind: med.kind, id: med.itemSeq })
-      .map((c) => ({ severity: c.severity, otherName: c.aKey === key ? c.bName : c.aName, group: c.group }))
   }
 
   async function handleRemove(id: number, name: string, kind: 'drug' | 'healthfood', onRemoved?: () => void) {
@@ -178,6 +189,24 @@ export function RegisteredList({ refreshSignal, onChange, onAdd, setDetail, onAm
       <p className="loading-line">
         <span className="spinner" aria-hidden="true" /> 불러오는 중
       </p>
+    )
+  }
+
+  if (loadFailed) {
+    return (
+      <>
+        <div className="notice notice--error" role="alert">
+          <CircleAlert aria-hidden="true" />
+          <span>
+            <b>내 약을 불러오지 못했어요.</b> 약이 없다는 뜻이 아니에요. 다시 불러와 보시고, 계속 안 되면 앱을 껐다 켜&nbsp;주세요.
+          </span>
+        </div>
+        <div className="block-actions">
+          <button type="button" className="btn btn--primary" onClick={reload}>
+            다시 불러오기
+          </button>
+        </div>
+      </>
     )
   }
 

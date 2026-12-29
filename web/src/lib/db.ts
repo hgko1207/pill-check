@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import { isDuplicateMed } from './med-rules'
+import { isDuplicateMed, missingMeds } from './med-rules'
 
 export type MedicationKind = 'drug' | 'healthfood'
 
@@ -81,6 +81,8 @@ export const db = new PillCheckDB()
 export const MAX_MEDICATIONS = 20
 
 export async function listMedications(): Promise<RegisteredMedication[]> {
+  // 저장소를 한 번 못 열면 Dexie는 그 뒤로 계속 같은 오류만 돌려준다. "다시 불러오기"가 통하도록 새로 열게 한다 (plan.md 103)
+  if (db.hasFailed()) db.close({ disableAutoOpen: false })
   return db.medications.orderBy('registeredAt').toArray()
 }
 
@@ -110,6 +112,21 @@ export async function addMedication(
   return db.medications.add({
     ...med,
     registeredAt: Date.now(),
+  })
+}
+
+/**
+ * 저장돼 있던 약을 한꺼번에 넣고, 넣은 개수를 돌려준다. 이미 있는 약은 건너뛴다.
+ * 하나라도 못 넣거나 등록 한도를 넘으면 아무것도 넣지 않고 던진다 — 일부만 들어간 목록이 가족 서버를 덮지 않게 (plan.md 103)
+ */
+export async function restoreMedications(meds: Omit<RegisteredMedication, 'id' | 'registeredAt'>[]): Promise<number> {
+  return db.transaction('rw', db.medications, async () => {
+    const list = await db.medications.toArray()
+    const rows = missingMeds(list, meds)
+    if (list.length + rows.length > MAX_MEDICATIONS) throw new MedicationLimitError()
+    const now = Date.now()
+    await db.medications.bulkAdd(rows.map((med) => ({ ...med, registeredAt: now })))
+    return rows.length
   })
 }
 

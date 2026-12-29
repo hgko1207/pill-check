@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, CircleAlert, Clock, ExternalLink, HeartPulse, TriangleAlert } from 'lucide-react'
 import type { NedrugItem } from '../lib/types'
 import type { RegisteredMedication } from '../lib/db'
@@ -28,6 +28,9 @@ import {
 import { useBackClose } from '../lib/back-close'
 import { isTopModal, useModalFocus } from '../lib/modal-focus'
 import { shortMedName, splitMedName } from '../lib/med-name'
+import { conflictsOf } from '../lib/dur'
+import { medKey } from '../lib/dur-match'
+import { MedsDurNotice, type MedsCheck } from './MedsDurNotice'
 
 /** 상세의 버튼. 검색 결과에서 열면 아래 고정 버튼(약 궁합 보기·등록), 내 약에서 열면 맨 아래 빼기 버튼 */
 export interface DetailActions {
@@ -50,30 +53,32 @@ export interface SavedMedTarget {
   error?: string
   onRetry?: () => void
   actions?: DetailActions
-  cautions?: DetailCaution[]
 }
 
 /** 내 약에서 연 상세 맨 위 주의 카드: 이 약과 부딪치는 다른 내 약 (내 약끼리 대조 결과) */
-export interface DetailCaution {
+interface DetailCaution {
   severity: 'danger' | 'warn'
   otherName: string
   /** 같은 종류(효능군)면 그 이름 */
   group?: string
 }
 
+/** myMed: 내 약에서 열었을 때만. 이 약과 부딪치는 다른 내 약을 상세 위에 보여 준다 */
 export type DetailTarget =
-  | { kind: 'drug'; raw: NedrugItem; actions?: DetailActions; cautions?: DetailCaution[] }
-  | { kind: 'healthfood'; raw: HealthFoodItem; actions?: DetailActions; cautions?: DetailCaution[] }
+  | { kind: 'drug'; raw: NedrugItem; actions?: DetailActions; myMed?: RegisteredMedication }
+  | { kind: 'healthfood'; raw: HealthFoodItem; actions?: DetailActions; myMed?: RegisteredMedication }
   | SavedMedTarget
   | null
 
 interface Props {
   target: DetailTarget
   onClose: () => void
+  /** 내 약끼리 대조의 지금 상태. 열 때의 결과를 복사해 두면, 확인이 끝나기 전에 연 상세에 주의가 끝내 안 나왔다 (plan.md 103) */
+  medsCheck?: MedsCheck
 }
 
 /** 제품 상세: 화면 전체를 덮는 화면 (위에 뒤로 버튼) */
-export function DetailModal({ target, onClose }: Props) {
+export function DetailModal({ target, onClose, medsCheck }: Props) {
   useBackClose(target !== null, onClose)
   const sheetRef = useRef<HTMLDivElement>(null)
   useModalFocus(sheetRef, target !== null)
@@ -94,6 +99,8 @@ export function DetailModal({ target, onClose }: Props) {
   const actions = target.actions
   // 아래 고정 버튼은 검색 결과에서 열었을 때만 (빼기 버튼은 실수로 누르지 않게 본문 맨 아래에 둔다)
   const hasBar = !!(actions?.onCheck || actions?.onRegister)
+  const myMed = target.kind === 'saved' ? target.med : target.myMed
+  const caution = myMed && medsCheck && <MyMedCaution med={myMed} check={medsCheck} />
   const isDrug = target.kind === 'saved' ? target.med.kind === 'drug' : target.kind === 'drug'
 
   return (
@@ -107,11 +114,11 @@ export function DetailModal({ target, onClose }: Props) {
           <p className="topbar__title">{isDrug ? '의약품' : '영양제'}</p>
         </div>
         {target.kind === 'drug' ? (
-          <DrugDetail item={target.raw} cautions={target.cautions} mine={!!actions?.onRemove} />
+          <DrugDetail item={target.raw} caution={caution} mine={!!actions?.onRemove} />
         ) : target.kind === 'healthfood' ? (
-          <HealthFoodDetail item={target.raw} cautions={target.cautions} />
+          <HealthFoodDetail item={target.raw} caution={caution} />
         ) : (
-          <SavedMedDetail target={target} />
+          <SavedMedDetail target={target} caution={caution} />
         )}
         {actions?.onRemove && (
           <div className="block-actions">
@@ -162,7 +169,7 @@ export function DetailModal({ target, onClose }: Props) {
 
 /* ──────────────── 내 약: 불러오는 중·저장된 내용 ──────────────── */
 
-function SavedMedDetail({ target }: { target: SavedMedTarget }) {
+function SavedMedDetail({ target, caution }: { target: SavedMedTarget; caution?: ReactNode }) {
   const { med, loading, error, onRetry } = target
   return (
     <article>
@@ -171,7 +178,7 @@ function SavedMedDetail({ target }: { target: SavedMedTarget }) {
       ) : (
         <HealthFoodHead name={med.itemName} maker={med.manufacturer} />
       )}
-      <CautionCard cautions={target.cautions} />
+      {caution}
 
       {loading ? (
         <p className="loading-line" role="status">
@@ -209,7 +216,7 @@ function SavedMedDetail({ target }: { target: SavedMedTarget }) {
 /* ──────────────── 의약품 상세 ──────────────── */
 
 /** mine: 내 약 탭에서 연 상세 (빼기 버튼이 있음). 시판 중단 안내가 "등록하기 전에"가 아니게 */
-function DrugDetail({ item, cautions, mine = false }: { item: NedrugItem; cautions?: DetailCaution[]; mine?: boolean }) {
+function DrugDetail({ item, caution, mine = false }: { item: NedrugItem; caution?: ReactNode; mine?: boolean }) {
   const [fullOpen, setFullOpen] = useState(false)
   const cancelled = !!item.CANCEL_DATE
   const ee = parseDoc(item.EE_DOC_DATA)
@@ -249,7 +256,7 @@ function DrugDetail({ item, cautions, mine = false }: { item: NedrugItem; cautio
         </div>
       )}
 
-      <CautionCard cautions={cautions} />
+      {caution}
 
       <Glance
         rows={[
@@ -335,12 +342,33 @@ function HealthFoodHead({ name, shape, maker }: { name: string; shape?: string; 
   )
 }
 
+/** 이 약과 다른 내 약의 대조: 확인 중, 확인하지 못함, 부딪치는 짝. 아직 모르는데 아무 말이 없으면 "괜찮다"로 읽힌다 */
+function MyMedCaution({ med, check }: { med: RegisteredMedication; check: MedsCheck }) {
+  const { result, status, onRetry } = check
+  const key = medKey({ kind: med.kind, id: med.itemSeq })
+  const cautions = conflictsOf(result?.conflicts, { kind: med.kind, id: med.itemSeq }).map((c) => ({
+    severity: c.severity,
+    otherName: c.aKey === key ? c.bName : c.aName,
+    group: c.group,
+  }))
+  return (
+    <>
+      <CautionCard cautions={cautions} />
+      <MedsDurNotice
+        page
+        status={status}
+        result={result && { conflicts: [], unchecked: result.unchecked }}
+        onRetry={onRetry}
+      />
+    </>
+  )
+}
+
 /**
  * 내 약끼리 부딪치는 짝 (NHS 케어 카드 방식: 색 + 무엇을 하라는 안내). 짝이 없으면 아무것도 안 보인다 —
  * "괜찮다"고 단정하지 않는다
  */
-function CautionCard({ cautions }: { cautions?: DetailCaution[] }) {
-  if (!cautions || cautions.length === 0) return null
+function CautionCard({ cautions }: { cautions: DetailCaution[] }) {
   const danger = cautions.filter((c) => c.severity === 'danger')
   const warn = cautions.filter((c) => c.severity === 'warn')
   return (
@@ -429,7 +457,7 @@ function FullTextSheet({ onClose, children }: { onClose: () => void; children: R
 
 /* ──────────────── 영양제 상세 ──────────────── */
 
-function HealthFoodDetail({ item, cautions }: { item: HealthFoodItem; cautions?: DetailCaution[] }) {
+function HealthFoodDetail({ item, caution }: { item: HealthFoodItem; caution?: ReactNode }) {
   const [fullOpen, setFullOpen] = useState(false)
   const rawmtrl = [item.RAWMTRL_NM, item.ETC_RAWMTRL_NM, item.INDIV_RAWMTRL_NM]
     .filter(Boolean)
@@ -450,7 +478,7 @@ function HealthFoodDetail({ item, cautions }: { item: HealthFoodItem; cautions?:
       <HealthFoodHead name={item.PRDLST_NM ?? '(이름 없음)'} shape={item.PRDT_SHAP_CD_NM} maker={item.BSSH_NM} />
 
       <RecallNotice item={item} />
-      <CautionCard cautions={cautions} />
+      {caution}
 
       <Glance
         rows={[

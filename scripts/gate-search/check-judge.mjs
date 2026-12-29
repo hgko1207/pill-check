@@ -4,7 +4,7 @@
 // Node 22.18+/24 (타입 제거로 .ts를 바로 import).
 // 실행: node scripts/gate-search/check-judge.mjs   → 기대와 다르면 exit 1
 import { conflictsOf, judgeBeforeFetch, judgeWithMeds, pairsAmong, querySeqsFor } from '../../web/src/lib/dur-judge.ts'
-import { isDuplicateMed, isSameProduct, matchBarcode } from '../../web/src/lib/med-rules.ts'
+import { isDuplicateMed, isSameProduct, matchBarcode, missingMeds } from '../../web/src/lib/med-rules.ts'
 
 let failed = 0
 function expect(label, actual, want) {
@@ -160,6 +160,9 @@ expect('같은 품목코드', isDuplicateMed([norvir], { ...norvir, itemName: '�
 expect('영양제 같은 이름(띄어쓰기·회사 표기 다름)', isDuplicateMed([med('healthfood', '1', '(주)눈건강 루테인')], med('healthfood', '2', '눈건강루테인')), true)
 expect('의약품 같은 이름 다른 품목코드는 막지 않음', isDuplicateMed([med('drug', '1', '타이레놀정')], med('drug', '2', '타이레놀정')), false)
 expect('다른 제품', isDuplicateMed([norvir, luteinA], luteinB), false)
+expect('되찾기: 기기에 없는 약만', missingMeds([norvir], [norvir, luteinA]).map((m) => m.itemSeq), [luteinA.itemSeq])
+expect('되찾기: 모두 있으면 없음', missingMeds([luteinA, norvir], [norvir, luteinA]), [])
+expect('되찾기: 저장된 목록 안의 같은 약은 한 번', missingMeds([], [norvir, norvir]).length, 1)
 expect('종류가 다르면 번호가 같아도 막지 않음', isDuplicateMed([med('drug', '1', '가')], med('healthfood', '1', '나')), false)
 
 // 15) 같은 제품 판단 하나로 (plan.md 99): 목록 "이미 내 약", 약 궁합의 자기 자신 빼기도 같은 규칙
