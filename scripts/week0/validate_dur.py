@@ -39,12 +39,12 @@ if not NEDRUG_KEY:
     sys.exit(1)
 
 # 2026-05 fact-check (실제 호출로 검증):
-# - 의약품 제품 허가정보(15095677): Service06 → Service07로 전환 + Inq05 → Inq06
+# - 의약품 제품 허가정보(15095677): Service06 → Service07 → Service08로 전환 + Inq05 → Inq06 → Inq08 (2026-12-30)
 # - DUR 병용금기: DURPrdlstInfoService03/getUsjntTabooInfoList03 (품목정보 API에 포함)
 #   응답에 INGR_KOR_NAME(성분명) + ITEM_SEQ(품목코드) 모두 포함되어
 #   성분/품목 단위 매칭 모두 가능. 총 데이터 81만 건.
 # - DUR 성분정보(15056780)의 별도 endpoint는 마이페이지 활용가이드에서 추가 확인 필요.
-NEDRUG_DRUG_PRD_INFO = "http://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService07/getDrugPrdtPrmsnDtlInq06"
+NEDRUG_DRUG_PRD_INFO = "http://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08"
 NEDRUG_DUR_TABOO = "http://apis.data.go.kr/1471000/DURPrdlstInfoService03/getUsjntTabooInfoList03"
 FOODSAFETY_HF_BASE = "http://openapi.foodsafetykorea.go.kr/api"
 

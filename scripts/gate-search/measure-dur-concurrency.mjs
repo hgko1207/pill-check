@@ -19,7 +19,7 @@ async function json(url) {
 // 흔한 성분으로 실제 품목코드 모으기
 const seqs = []
 for (const term of ['아세트아미노펜', '메트포르민', '암로디핀', '로수바스타틴', '오메프라졸', '세티리진']) {
-  const j = await json(`${B}/DrugPrdtPrmsnInfoService07/getDrugPrdtPrmsnDtlInq06?type=json&numOfRows=10&pageNo=1&item_name=${encodeURIComponent(term)}`)
+  const j = await json(`${B}/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08?type=json&numOfRows=10&pageNo=1&item_name=${encodeURIComponent(term)}`)
   for (const it of j.body?.items ?? []) if (!seqs.includes(it.ITEM_SEQ)) seqs.push(it.ITEM_SEQ)
 }
 if (seqs.length < 40) {
