@@ -12,7 +12,7 @@ if (!KEY) {
 }
 const redact = (s) => String(s).split(KEY).join('***')
 const DUR = 'https://apis.data.go.kr/1471000/DURPrdlstInfoService03/getUsjntTabooInfoList03'
-const DRUG = 'https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService07/getDrugPrdtPrmsnDtlInq06'
+const DRUG = 'https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08'
 const PAGE = 500 // 1000은 빈 응답 (2026-11-12 확인)
 
 async function getJson(url) {
