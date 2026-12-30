@@ -360,18 +360,19 @@ export async function joinFamily(code: string): Promise<JoinResult> {
 
 /** 저장돼 있던 약을 넣으며 묻는 창 */
 export interface RestoreDialogs {
-  /** 불러올까요? */
-  ask: (count: number) => Promise<boolean>
+  /** 불러올까요? count는 이 기기에 없는 약의 수, hasOwnMeds는 이 기기에 이미 등록한 약이 있는지 */
+  ask: (count: number, hasOwnMeds: boolean) => Promise<boolean>
   /** 안 불러오면 서버에 저장된 목록도 바뀐다. 정말 버릴까요? 아니라면 남겨 두고 다음에 앱을 열 때 다시 묻는다 */
-  askDiscard: (count: number) => Promise<boolean>
+  askDiscard: (count: number, hasOwnMeds: boolean) => Promise<boolean>
   /** 넣지 못했다. 바로 다시 해 볼까요? 아니라면 다음에 앱을 열 때 다시 묻는다 */
   askRetry: (error: unknown) => Promise<boolean>
 }
 
 /**
  * 연결 직후 마무리 (구성원만).
- * 서버에 약이 남아 있고(폰을 바꿔 다시 이음) 이 기기에 약이 없으면 불러올지 묻고 넣는다.
- * 그다음 이 기기 목록을 올린다 — 기기에 약이 있으면 묻지 않고 기기 목록이 기준이 된다.
+ * 서버에 남아 있는 약(폰을 바꿔 다시 이음) 가운데 이 기기에 없는 것이 있으면 불러올지 묻고 더한다.
+ * 기기에 이미 약이 있어도 묻는다: 묻지 않고 올리면 전에 등록한 약이 말없이 사라진다 (plan.md 104).
+ * 그다음 이 기기 목록을 올린다.
  * 돌려주는 값은 불러온 약 개수.
  */
 export async function settleAfterJoin(res: JoinResult, dialogs: RestoreDialogs): Promise<number> {
@@ -380,18 +381,18 @@ export async function settleAfterJoin(res: JoinResult, dialogs: RestoreDialogs):
     scheduleFamilySync(0)
     return 0
   }
-  return restoreBackup(res.meds, dialogs, true)
+  return restoreBackup(res.meds, dialogs)
 }
 
 /** 지난번에 다 넣지 못한 약이 있으면 이어서 묻는다 (앱을 열 때). 그 사이 등록한 약이 있어도 없는 것만 더한다 */
 export async function resumeRestore(dialogs: RestoreDialogs): Promise<number> {
   const meds = loadStore().pendingRestore
-  return meds?.length ? restoreBackup(meds, dialogs, false) : 0
+  return meds?.length ? restoreBackup(meds, dialogs) : 0
 }
 
 let restoring = false
 
-async function restoreBackup(meds: FamilyMed[], dialogs: RestoreDialogs, justJoined: boolean): Promise<number> {
+async function restoreBackup(meds: FamilyMed[], dialogs: RestoreDialogs): Promise<number> {
   if (restoring) return 0
   restoring = true
   try {
@@ -400,15 +401,14 @@ async function restoreBackup(meds: FamilyMed[], dialogs: RestoreDialogs, justJoi
       try {
         const list = await listMedications()
         const missing = missingMeds(list, meds)
-        const keepDevice = missing.length === 0 || (justJoined && list.length > 0)
-        if (keepDevice) {
+        if (missing.length === 0) {
           finishRestore()
           return 0
         }
-        agreed ||= await dialogs.ask(missing.length)
+        agreed ||= await dialogs.ask(missing.length, list.length > 0)
         if (!agreed) {
           // 뒤로 가기나 창 바깥을 잘못 눌러도 여기로 온다. 버리겠다고 한 번 더 골랐을 때만 버린다
-          if (await dialogs.askDiscard(missing.length)) finishRestore()
+          if (await dialogs.askDiscard(missing.length, list.length > 0)) finishRestore()
           return 0
         }
         const restored = await restoreMedications(

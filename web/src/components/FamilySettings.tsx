@@ -23,10 +23,15 @@ type ShowToast = (message: string, type?: 'success' | 'info' | 'error') => void
 
 function restoreDialogs(confirm: Confirm): RestoreDialogs {
   return {
-    ask: (count) =>
+    ask: (count, hasOwnMeds) =>
       confirm({
         title: '저장돼 있던 약을 불러올까요?',
-        message: (
+        message: hasOwnMeds ? (
+          <>
+            전에 등록한 약 가운데 이 휴대폰에 없는 약이 <b>{count}개</b> 있어요. 내 약에 더할까요? 지금 있는 약은
+            그대로&nbsp;있어요.
+          </>
+        ) : (
           <>
             전에 쓰던 휴대폰에서 등록한 약 <b>{count}개</b>가 저장돼 있어요. 이 휴대폰의 내 약에 넣을까요?
           </>
@@ -34,12 +39,13 @@ function restoreDialogs(confirm: Confirm): RestoreDialogs {
         confirmLabel: '불러오기',
         cancelLabel: '안 불러오기',
       }),
-    askDiscard: (count) =>
+    askDiscard: (count, hasOwnMeds) =>
       confirm({
         title: '저장돼 있던 약을 지울까요?',
         message: (
           <>
             지우면 전에 등록한 약 <b>{count}개</b>를 다시 불러올 수 없어요. 가족이 보는 목록에서도&nbsp;사라져요.
+            {hasOwnMeds && ' 지금 이 휴대폰에 있는 약은 그대로 있어요.'}
           </>
         ),
         confirmLabel: '지우기',
