@@ -9,7 +9,11 @@ const env = loadEnv('development', fileURLToPath(new URL('.', import.meta.url)),
 const NEDRUG_KEY = env.VITE_NEDRUG_API_KEY ?? ''
 const FOODSAFETY_KEY = env.VITE_FOODSAFETY_API_KEY ?? ''
 
-export default defineConfig({
+// `npm run dev:phone`(--mode phone): 약·영양제 조회를 정부 서버 대신 운영 주소의 중계(/api/nedrug, /api/foodsafety)로 보낸다.
+// 집 인터넷에서 정부 서버에 못 닿는 일이 있다(2026-12-30 확인). 조회만 하고, 가족 연결은 운영으로 보내지 않는다.
+const RELAY = { target: 'https://pill.hgko.dev', changeOrigin: true }
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     VitePWA({
@@ -52,7 +56,7 @@ export default defineConfig({
   server: {
     host: true,
     proxy: {
-      '/api/nedrug': {
+      '/api/nedrug': mode === 'phone' ? RELAY : {
         target: 'http://apis.data.go.kr',
         changeOrigin: true,
         rewrite: (path) => {
@@ -60,7 +64,7 @@ export default defineConfig({
           return `${pathname}?serviceKey=${NEDRUG_KEY}${query ? `&${query}` : ''}`
         },
       },
-      '/api/foodsafety': {
+      '/api/foodsafety': mode === 'phone' ? RELAY : {
         target: 'http://openapi.foodsafetykorea.go.kr',
         changeOrigin: true,
         // /api/foodsafety/api/<서비스>/... → /api/<키>/<서비스>/...
@@ -76,4 +80,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
