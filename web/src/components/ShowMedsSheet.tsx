@@ -103,6 +103,7 @@ export function ShowMedsSheet({ meds, onClose }: { meds: RegisteredMedication[];
                       {(v.maker || v.notes.length > 0) && (
                         <p className="show-meds__sub">{[v.maker, ...v.notes].filter(Boolean).join(' · ')}</p>
                       )}
+                      {v.other && <p className="show-meds__other">그 밖의 원료: {v.other}</p>}
                     </div>
                   </li>
                 )
