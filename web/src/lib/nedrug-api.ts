@@ -3,9 +3,10 @@ import { fetchWithTimeout, isTimeoutError } from './fetch-timeout'
 import { drugQuery } from './search-query'
 import { matchBarcode } from './med-rules'
 
-// 2026-05 fact-check: Service06 → Service07 (구버전 90일 후 중지). 검증된 endpoint.
+// 식약처는 새 버전을 내면 옛 주소를 닫는다. 닫힌 주소는 400 NO_OPENAPI_SERVICE_ERROR를 준다.
+// Service07이 닫혀 Service08로 바꿈 (2026-12-30 호출 확인: 이름, 바코드, 품목코드 조회)
 // dev는 Vite 프록시, 배포본은 Cloudflare Pages Function(functions/api/nedrug)이 같은 경로를 받아 키를 붙인다
-const NEDRUG_BASE = '/api/nedrug/1471000/DrugPrdtPrmsnInfoService07'
+const NEDRUG_BASE = '/api/nedrug/1471000/DrugPrdtPrmsnInfoService08'
 
 export class NedrugRequestError extends Error {
   constructor(public status: number, message: string) {
@@ -47,7 +48,7 @@ export async function getDrugBySeq(itemSeq: string): Promise<NedrugItem | null> 
 
 async function fetchDrugs(filter: string, rows: number): Promise<DrugSearchPage> {
   const url =
-    `${NEDRUG_BASE}/getDrugPrdtPrmsnDtlInq06` +
+    `${NEDRUG_BASE}/getDrugPrdtPrmsnDtlInq08` +
     `?type=json` +
     `&${filter}` +
     `&numOfRows=${rows}` +
