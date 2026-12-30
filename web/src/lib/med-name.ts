@@ -13,9 +13,11 @@ export interface MedNameParts {
 }
 
 const UNIT = '(?:밀리그램|밀리그람|마이크로그램|밀리리터|그램|mg|㎎|mcg|μg|㎍|g|mL|ml|㎖|%|퍼센트|IU|국제단위|단위)'
-const NUM = '\\d+(?:[.,]\\d+)?'
+const NUM = '\\d+(?:,\\d{3})*(?:[.,]\\d+)?' // 천 단위 쉼표는 여러 번 ("1,000,000단위")
 // 끝에 붙은 용량: "500밀리그람", "5/50밀리그램", "2.5mg", "100mg/2mL"
-const DOSE_AT_END = new RegExp(`^(.*?\\D)\\s*(${NUM}(?:\\s*/\\s*${NUM})*\\s*${UNIT}(?:\\s*/\\s*(?:${NUM})?\\s*${UNIT})?)$`, 'i')
+const DOSE_AT_END = new RegExp(`^(.*?\\D)\\s*(${NUM}(?:\\s*/\\s*${NUM})*\\s*${UNIT}(?:\\s*/\\s*(?:${NUM})?\\s*${UNIT})*)$`, 'i')
+// 용량 앞이 이런 글자로 끝나면 숫자 중간을 자른 것이다 ("10~20밀리그램"에서 "10~", "5, 000단위"에서 "5,")
+const CUT_IN_NUMBER = /[.,/~+×·:∼～–／ㆍ-]$/
 const TRAILING_PAREN = /^(.*\S)\s*[(（]([^()（）]*)[)）]\s*$/
 const NOTE = /^(수출용|수출명\s*[:：].*)$/
 
@@ -36,7 +38,7 @@ export function splitMedName(full: string): MedNameParts {
     if (NOTE.test(inner) && !ingredient) {
       notes.unshift(inner)
     } else if (!ingredient) {
-      ingredient = inner.split(/\s*,\s*/).join(', ')
+      ingredient = inner.split(/\s*,(?!\d{3}(?!\d))\s*/).join(', ') // "1:100,000"의 쉼표는 두고
     } else {
       break
     }
@@ -45,7 +47,7 @@ export function splitMedName(full: string): MedNameParts {
 
   let dose: string | undefined
   const d = rest.match(DOSE_AT_END)
-  if (d && d[1].trim()) {
+  if (d && d[1].trim() && !CUT_IN_NUMBER.test(d[1].trim()) && !/^0\d/.test(d[2])) {
     rest = d[1].trim()
     dose = d[2].replace(/\s+/g, '')
   }

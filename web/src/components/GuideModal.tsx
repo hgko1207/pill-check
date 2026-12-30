@@ -79,6 +79,13 @@ export function GuideModal({ open, onClose }: Props) {
           </ul>
         </div>
 
+        <h2 className="group-label">병원이나 약국에 갔을 때</h2>
+        <div className="group detail-box">
+          <p className="detail-text">
+            <b>내 약</b> 탭에서 <b>의사·약사에게 보여 주기</b>를 누르고 화면을 그대로 보여 주세요.
+          </p>
+        </div>
+
         <h2 className="group-label">더 드시지 않는 약</h2>
         <div className="group detail-box">
           <p className="detail-text">

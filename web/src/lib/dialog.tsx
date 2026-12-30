@@ -26,6 +26,8 @@ interface DialogContextValue {
   toast: (message: string, type?: ToastType) => void
 }
 
+let nextConfirmId = 0
+
 const DialogContext = createContext<DialogContextValue | null>(null)
 
 export function useDialog(): DialogContextValue {
@@ -37,6 +39,8 @@ export function useDialog(): DialogContextValue {
 }
 
 interface ConfirmState extends ConfirmOptions {
+  /** 창이 연달아 떠도 새 창으로 그린다: 뒤로 가기 기록과 초점을 다시 잡는다 */
+  id: number
   resolve: (ok: boolean) => void
 }
 
@@ -52,7 +56,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 
   const confirm = useCallback((options: ConfirmOptions) => {
     return new Promise<boolean>((resolve) => {
-      setConfirmState({ ...options, resolve })
+      setConfirmState({ ...options, id: ++nextConfirmId, resolve })
     })
   }, [])
 
@@ -70,6 +74,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
       {children}
       {confirmState && (
         <ConfirmDialog
+          key={confirmState.id}
           title={confirmState.title}
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}

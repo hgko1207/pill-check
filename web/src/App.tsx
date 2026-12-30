@@ -17,10 +17,11 @@ import {
   type InvitePreview,
 } from './lib/family'
 import { FamilyPage } from './components/FamilyPage'
-import { joinWithConsent } from './components/FamilySettings'
+import { joinWithConsent, resumeFamilyRestore } from './components/FamilySettings'
 import { JoinElsewhereDialog } from './components/JoinElsewhereDialog'
 import { friendlyError } from './lib/errors'
 import type { AmongResult } from './lib/dur'
+import type { MedsCheck } from './components/MedsDurNotice'
 import { isStandaloneApp } from './lib/display-mode'
 
 export default function App() {
@@ -36,6 +37,8 @@ function AppContent() {
   const [refreshSignal, setRefreshSignal] = useState(0)
   // 내 약 탭이 계산한 내 약끼리 대조 결과. 그때의 갱신 신호와 같을 때만 홈 요약에 쓴다 (plan.md 78)
   const [among, setAmong] = useState<{ signal: number; result: AmongResult }>()
+  // 열려 있는 상세가 보는 내 약끼리 대조 상태 (plan.md 103)
+  const [medsCheck, setMedsCheck] = useState<MedsCheck>()
   const [detailTarget, setDetailTarget] = useState<DetailTarget>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [rootSignal, setRootSignal] = useState(0)
@@ -132,7 +135,11 @@ function AppContent() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const code = params.get('join')
-    if (!code) return
+    if (!code) {
+      // 폰을 바꿔 다시 이으면서 약을 다 넣지 못한 채 앱이 닫혔으면 이어서 묻는다 (plan.md 103)
+      void resumeFamilyRestore(confirm, toast, () => setRefreshSignal((n) => n + 1))
+      return
+    }
     params.delete('join')
     const rest = params.toString()
     window.history.replaceState(null, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash)
@@ -184,10 +191,12 @@ function AppContent() {
             </header>
             <RegisteredList
               refreshSignal={refreshSignal}
+              rootSignal={rootSignal}
               onChange={() => setRefreshSignal((n) => n + 1)}
               onAdd={() => goTo('check')}
               setDetail={setDetailTarget}
               onAmongResult={(signal, result) => setAmong({ signal, result })}
+              onCheckChange={setMedsCheck}
             />
           </>
         )}
@@ -206,7 +215,7 @@ function AppContent() {
 
       <BottomNav current={view} onChange={handleTab} showFamily={familyTab || familyEntry} />
 
-      <DetailModal target={detailTarget} onClose={() => setDetailTarget(null)} />
+      <DetailModal target={detailTarget} onClose={() => setDetailTarget(null)} medsCheck={medsCheck} />
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       {elsewhere && (
         <JoinElsewhereDialog

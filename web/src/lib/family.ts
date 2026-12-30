@@ -8,7 +8,8 @@
  * 올리기 실패는 사용자에게 알리지 않는다 — 다음에 앱을 열 때 다시 올린다.
  */
 
-import { addMedication, listMedications, type MedicationKind } from './db'
+import { listMedications, restoreMedications, type MedicationKind } from './db'
+import { missingMeds } from './med-rules'
 
 const STORE_KEY = 'pillcheck.family'
 const PENDING_JOIN_KEY = 'pillcheck.pendingJoin'
@@ -50,6 +51,11 @@ interface Session {
 
 interface FamilyStore {
   member?: MemberLink
+  /**
+   * 다시 이으면서 서버에서 받았지만 아직 이 기기에 다 넣지 못한 약 (plan.md 103).
+   * 이것이 있는 동안은 기기 목록을 올리지 않는다: 덜 들어간 목록이 가족이 보는 목록을 덮는다
+   */
+  pendingRestore?: FamilyMed[]
   session?: Session
 }
 
@@ -151,7 +157,7 @@ function loadStore(): FamilyStore {
 
 function saveStore(store: FamilyStore): void {
   // 예전 방식(관리자 키·보는 사람 기기 토큰) 값은 저장하지 않는다
-  const clean: FamilyStore = { member: store.member, session: store.session }
+  const clean: FamilyStore = { member: store.member, pendingRestore: store.pendingRestore, session: store.session }
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(clean))
   } catch {
@@ -343,6 +349,8 @@ export async function joinFamily(code: string): Promise<JoinResult> {
   if (res.role === 'member' && res.token) {
     const store = loadStore()
     store.member = { token: res.token, groupName: res.group.name, displayName: res.displayName }
+    // 연결과 한 번에 저장한다: 여기서 앱이 꺼져도 다음에 열 때 이어서 묻는다
+    store.pendingRestore = res.meds?.length ? res.meds : undefined
     saveStore(store)
   } else {
     notifyChanged()
@@ -350,33 +358,86 @@ export async function joinFamily(code: string): Promise<JoinResult> {
   return { role: res.role, displayName: res.displayName, groupName: res.group.name, meds: res.meds ?? [] }
 }
 
+/** 저장돼 있던 약을 넣으며 묻는 창 */
+export interface RestoreDialogs {
+  /** 불러올까요? count는 이 기기에 없는 약의 수, hasOwnMeds는 이 기기에 이미 등록한 약이 있는지 */
+  ask: (count: number, hasOwnMeds: boolean) => Promise<boolean>
+  /** 안 불러오면 서버에 저장된 목록도 바뀐다. 정말 버릴까요? 아니라면 남겨 두고 다음에 앱을 열 때 다시 묻는다 */
+  askDiscard: (count: number, hasOwnMeds: boolean) => Promise<boolean>
+  /** 넣지 못했다. 바로 다시 해 볼까요? 아니라면 다음에 앱을 열 때 다시 묻는다 */
+  askRetry: (error: unknown) => Promise<boolean>
+}
+
 /**
  * 연결 직후 마무리 (구성원만).
- * 서버에 약이 남아 있고(폰을 바꿔 다시 이음) 이 기기에 약이 없으면 `ask`로 불러올지 묻고 넣는다.
- * 그다음 이 기기 목록을 올린다 — 기기에 약이 있으면 묻지 않고 기기 목록이 기준이 된다.
+ * 서버에 남아 있는 약(폰을 바꿔 다시 이음) 가운데 이 기기에 없는 것이 있으면 불러올지 묻고 더한다.
+ * 기기에 이미 약이 있어도 묻는다: 묻지 않고 올리면 전에 등록한 약이 말없이 사라진다 (plan.md 104).
+ * 그다음 이 기기 목록을 올린다.
  * 돌려주는 값은 불러온 약 개수.
  */
-export async function settleAfterJoin(res: JoinResult, ask: (count: number) => Promise<boolean>): Promise<number> {
+export async function settleAfterJoin(res: JoinResult, dialogs: RestoreDialogs): Promise<number> {
   if (res.role !== 'member') return 0
-  let restored = 0
-  if (res.meds.length > 0 && (await listMedications()).length === 0 && (await ask(res.meds.length))) {
-    for (const med of res.meds) {
+  if (res.meds.length === 0) {
+    scheduleFamilySync(0)
+    return 0
+  }
+  return restoreBackup(res.meds, dialogs)
+}
+
+/** 지난번에 다 넣지 못한 약이 있으면 이어서 묻는다 (앱을 열 때). 그 사이 등록한 약이 있어도 없는 것만 더한다 */
+export async function resumeRestore(dialogs: RestoreDialogs): Promise<number> {
+  const meds = loadStore().pendingRestore
+  return meds?.length ? restoreBackup(meds, dialogs) : 0
+}
+
+let restoring = false
+
+async function restoreBackup(meds: FamilyMed[], dialogs: RestoreDialogs): Promise<number> {
+  if (restoring) return 0
+  restoring = true
+  try {
+    let agreed = false
+    for (;;) {
       try {
-        await addMedication({
-          kind: med.kind,
-          itemSeq: med.itemSeq,
-          itemName: med.itemName,
-          manufacturer: med.manufacturer,
-          mainIngredient: med.mainIngredient,
-        })
-        restored++
-      } catch {
-        // 중복·등록 한도는 건너뛴다
+        const list = await listMedications()
+        const missing = missingMeds(list, meds)
+        if (missing.length === 0) {
+          finishRestore()
+          return 0
+        }
+        agreed ||= await dialogs.ask(missing.length, list.length > 0)
+        if (!agreed) {
+          // 뒤로 가기나 창 바깥을 잘못 눌러도 여기로 온다. 버리겠다고 한 번 더 골랐을 때만 버린다
+          if (await dialogs.askDiscard(missing.length, list.length > 0)) finishRestore()
+          return 0
+        }
+        const restored = await restoreMedications(
+          missing.map(({ kind, itemSeq, itemName, manufacturer, mainIngredient }) => ({
+            kind,
+            itemSeq,
+            itemName,
+            manufacturer,
+            mainIngredient,
+          })),
+        )
+        finishRestore()
+        return restored
+      } catch (e) {
+        // 받은 목록은 남겨 둔다. 그동안 올리지 않으므로 가족에게는 전에 저장된 목록이 그대로 보인다
+        if (!(await dialogs.askRetry(e))) return 0
       }
     }
+  } finally {
+    restoring = false
   }
+}
+
+/** 다 넣었거나 안 넣기로 했다: 이제부터 이 기기 목록이 기준이다 */
+function finishRestore(): void {
+  const store = loadStore()
+  delete store.pendingRestore
+  saveStore(store)
   scheduleFamilySync(0)
-  return restored
 }
 
 /** 내 그룹 이름과 볼 수 있는 사람. 구성원으로 연결돼 있지 않으면 null */
@@ -405,7 +466,10 @@ export async function leaveFamily(): Promise<void> {
     // 이미 서버에 없으면 끊긴 것과 같다
     if (!(e instanceof FamilyRequestError && e.status === 401)) throw e
   }
-  clearMemberLink()
+  const store = loadStore()
+  delete store.member
+  delete store.pendingRestore
+  saveStore(store)
 }
 
 // ---------- 그룹 (plan.md 52: 그룹별 관리자) ----------
@@ -478,8 +542,8 @@ async function runSync(): Promise<void> {
     syncAgain = true
     return
   }
-  const member = getMemberLink()
-  if (!member) return
+  const { member, pendingRestore } = loadStore()
+  if (!member || pendingRestore?.length) return
   syncing = true
   try {
     const list = await listMedications()

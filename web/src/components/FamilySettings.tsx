@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Eye, Unlink, Users } from 'lucide-react'
 import { useDialog, type ConfirmOptions } from '../lib/dialog'
 import { friendlyError } from '../lib/errors'
+import { MedicationLimitError } from '../lib/db'
 import {
   FamilyRequestError,
   getMemberLink,
@@ -9,11 +10,77 @@ import {
   joinFamily,
   leaveFamily,
   previewInvite,
+  resumeRestore,
   settleAfterJoin,
   type InvitePreview,
   type JoinResult,
   type MemberLink,
+  type RestoreDialogs,
 } from '../lib/family'
+
+type Confirm = (options: ConfirmOptions) => Promise<boolean>
+type ShowToast = (message: string, type?: 'success' | 'info' | 'error') => void
+
+function restoreDialogs(confirm: Confirm): RestoreDialogs {
+  return {
+    ask: (count, hasOwnMeds) =>
+      confirm({
+        title: '저장돼 있던 약을 불러올까요?',
+        message: hasOwnMeds ? (
+          <>
+            전에 등록한 약 가운데 이 휴대폰에 없는 약이 <b>{count}개</b> 있어요. 내 약에 더할까요? 지금 있는 약은
+            그대로&nbsp;있어요.
+          </>
+        ) : (
+          <>
+            전에 쓰던 휴대폰에서 등록한 약 <b>{count}개</b>가 저장돼 있어요. 이 휴대폰의 내 약에 넣을까요?
+          </>
+        ),
+        confirmLabel: '불러오기',
+        cancelLabel: '안 불러오기',
+      }),
+    askDiscard: (count, hasOwnMeds) =>
+      confirm({
+        title: '저장돼 있던 약을 지울까요?',
+        message: (
+          <>
+            지우면 전에 등록한 약 <b>{count}개</b>를 다시 불러올 수 없어요. 가족이 보는 목록에서도&nbsp;사라져요.
+            {hasOwnMeds && ' 지금 이 휴대폰에 있는 약은 그대로 있어요.'}
+          </>
+        ),
+        confirmLabel: '지우기',
+        cancelLabel: '남겨 두기',
+        variant: 'danger',
+      }),
+    askRetry: (error) =>
+      confirm({
+        title: '약을 불러오지 못했어요',
+        message: (
+          <>
+            {error instanceof MedicationLimitError ? `${friendlyError(error)} ` : ''}저장돼 있던 약은 지워지지 않았어요. 지금 안
+            되면 다음에 앱을 열 때 다시 여쭤&nbsp;볼게요.
+          </>
+        ),
+        confirmLabel: '다시 해 보기',
+        cancelLabel: '나중에',
+      }),
+  }
+}
+
+function announceRestored(restored: number, toast: ShowToast, onMedicationsChanged?: () => void) {
+  if (restored === 0) return
+  onMedicationsChanged?.()
+  toast(`약 ${restored}개를 내 약에 넣었어요.`, 'success')
+}
+
+/** 앱을 열 때: 지난번에 다 넣지 못한 약이 있으면 이어서 묻는다 (plan.md 103) */
+export async function resumeFamilyRestore(
+  confirm: Confirm,
+  toast: ShowToast,
+  onMedicationsChanged?: () => void,
+): Promise<void> {
+  announceRestored(await resumeRestore(restoreDialogs(confirm)), toast, onMedicationsChanged)
+}
 
 /**
  * 연결 직후 마무리: 폰을 바꿔 다시 이은 경우 저장돼 있던 약을 불러올지 묻고, 결과를 알린다 (plan.md 44).
@@ -21,30 +88,15 @@ import {
  */
 export async function finishFamilyJoin(
   res: JoinResult,
-  confirm: (options: ConfirmOptions) => Promise<boolean>,
-  toast: (message: string, type?: 'success' | 'info' | 'error') => void,
+  confirm: Confirm,
+  toast: ShowToast,
   onMedicationsChanged?: () => void,
 ): Promise<void> {
   toast(
     res.role === 'member' ? `${res.groupName}에 연결됐어요.` : `${res.groupName}의 약을 볼 수 있게 됐어요.`,
     'success',
   )
-  const restored = await settleAfterJoin(res, (count) =>
-    confirm({
-      title: '저장돼 있던 약을 불러올까요?',
-      message: (
-        <>
-          전에 쓰던 휴대폰에서 등록한 약 <b>{count}개</b>가 저장돼 있어요. 이 휴대폰의 내 약에 넣을까요?
-        </>
-      ),
-      confirmLabel: '불러오기',
-      cancelLabel: '안 불러오기',
-    }),
-  )
-  if (restored > 0) {
-    onMedicationsChanged?.()
-    toast(`약 ${restored}개를 내 약에 넣었어요.`, 'success')
-  }
+  announceRestored(await settleAfterJoin(res, restoreDialogs(confirm)), toast, onMedicationsChanged)
 }
 
 interface JoinDeps {

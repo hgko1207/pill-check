@@ -10,13 +10,37 @@ import { shortMedName, splitMedName } from '../lib/med-name'
  */
 export function HomeMedsCard({
   registered,
+  failed = false,
   among,
   onShowMeds,
+  onReload,
 }: {
-  registered: RegisteredMedication[]
+  /** 아직 읽는 중이면 undefined */
+  registered: RegisteredMedication[] | undefined
+  /** 저장된 목록을 읽지 못함 */
+  failed?: boolean
   among?: AmongResult
   onShowMeds?: () => void
+  onReload?: () => void
 }) {
+  if (failed) {
+    return (
+      <div className="group home-empty" role="alert">
+        <p className="home-empty__title">내 약을 불러오지 못했어요</p>
+        <p className="home-empty__sub">약이 없다는 뜻이 아니에요. 계속 안 되면 앱을 껐다 켜 주세요.</p>
+        <button type="button" className="btn btn--secondary btn--small family-dur__retry" onClick={() => onReload?.()}>
+          다시 불러오기
+        </button>
+      </div>
+    )
+  }
+  if (!registered) {
+    return (
+      <div className="group home-empty">
+        <p className="home-empty__title">내 약을 불러오고 있어요</p>
+      </div>
+    )
+  }
   if (registered.length === 0) {
     return (
       <div className="group home-empty">

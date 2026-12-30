@@ -30,6 +30,18 @@ export function isSameProduct(
   return name !== '' && name === normName(b.name)
 }
 
+/** 저장돼 있던 약 가운데 이 기기에 없는 것만 (폰을 바꿔 다시 이었을 때, plan.md 103). 저장된 목록 안의 겹침도 한 번만 */
+export function missingMeds<T extends { kind: string; itemSeq: string; itemName: string }>(
+  list: { kind: string; itemSeq: string; itemName: string }[],
+  backup: T[],
+): T[] {
+  const missing: T[] = []
+  for (const med of backup) {
+    if (!isDuplicateMed([...list, ...missing], med)) missing.push(med)
+  }
+  return missing
+}
+
 /** 이미 내 약에 있는 제품인가 (등록 전에 막는다) */
 export function isDuplicateMed(
   list: { kind: string; itemSeq: string; itemName: string }[],

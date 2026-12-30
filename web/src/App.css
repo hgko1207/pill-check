@@ -135,6 +135,43 @@ html[data-theme='dark'] {
   color-scheme: dark;
 }
 
+/*
+ * 진료실·약국에서 보여 주기 (plan.md 101). 테마와 상관없이 밝게: 이 화면에서 쓰는 색 토큰만 라이트 값으로 되돌린다.
+ * 글자 크기도 설정과 상관없이 크게 (큰 글씨 모드에서는 더 크게)
+ */
+.show-meds {
+  --pc-bg: #FFFFFF;
+  --pc-text: #28221D;
+  --pc-text-muted: #5A5047;
+  --pc-divider: #D9D0C3;
+  --pc-pressed: #F0E9DE;
+  --pc-primary: #4A4FD0;
+  --pc-primary-deep: #3A3EB0;
+  --show-name: 26px;
+  --show-body: 20px;
+  --show-sub: 18px;
+  color-scheme: light;
+  color: var(--pc-text);
+  border-bottom: 1px solid var(--pc-divider); /* 흰 탭바와의 경계 */
+}
+html[data-font-scale='large'] .show-meds { --show-name: 32px; --show-body: 24px; --show-sub: 21px; }
+.show-meds__head { padding: 4px var(--pc-pad) 8px; }
+.show-meds__title { margin: 0; font-size: var(--fs-large-title); line-height: 1.3; font-weight: 800; letter-spacing: -0.02em; }
+.show-meds .show-meds__count { font-size: var(--show-body); font-weight: 700; }
+/* 구역 머리는 상단 바 아래에 붙어, 밀어 내려도 약인지 영양제인지 보인다 */
+.show-meds__section { position: sticky; top: calc(var(--pc-topbar-h) + env(safe-area-inset-top)); z-index: 4; margin: 24px 0 0; padding: 6px var(--pc-pad); background: var(--pc-bg); box-shadow: inset 0 -2px 0 var(--pc-text); font-size: calc(var(--show-body) + 2px); font-weight: 800; }
+.show-meds__item:last-child { border-bottom: 0; }
+.show-meds__list { margin: 0; padding: 0 var(--pc-pad); list-style: none; }
+.show-meds__item { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--pc-divider); }
+.show-meds__no { flex: none; min-width: 1.4em; font-size: var(--show-body); font-weight: 700; line-height: calc(var(--show-name) * 1.3); color: var(--pc-text-muted); }
+.show-meds__body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.show-meds__body p { margin: 0; }
+.show-meds__body .show-meds__name { font-size: var(--show-name); font-weight: 800; line-height: 1.3; }
+.show-meds__body .show-meds__dose { font-size: var(--show-body); font-weight: 700; line-height: 1.45; }
+.show-meds__body .show-meds__ingredient { margin-top: 2px; font-size: var(--show-body); line-height: 1.45; }
+.show-meds__body .show-meds__sub { margin-top: 2px; font-size: var(--show-sub); line-height: 1.45; color: var(--pc-text-muted); }
+.show-meds__note { margin: 6px 0 0; font-size: var(--show-sub); line-height: 1.5; color: var(--pc-text-muted); }
+
 html[data-font-scale='large'] {
   --fs-caption: 16px;
   --fs-small: 17px;
