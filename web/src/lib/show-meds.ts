@@ -7,9 +7,16 @@ import { splitMedName } from './med-name.ts'
 
 const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
 
-/** 등록할 때 함께 저장할 주원료 밖의 신고 원료(개별인정·기타). 없으면 빈 글 — "확인했는데 없음" */
-export function extraIngredientOf(raw: { INDIV_RAWMTRL_NM?: string; ETC_RAWMTRL_NM?: string }): string {
-  return [raw.INDIV_RAWMTRL_NM, raw.ETC_RAWMTRL_NM].map(clean).filter(Boolean).join(', ')
+/**
+ * 등록할 때 함께 저장할 주원료 밖의 신고 원료(개별·기타·캡슐). 개별 원료 칸에는 주원료가 신고 이름으로 다시 적혀 있다
+ * (예: 주원료 "비타민 E", 개별 "D-알파-토코페롤(고시형)"). 없으면 빈 글 — "확인했는데 없음"
+ */
+export function extraIngredientOf(raw: {
+  INDIV_RAWMTRL_NM?: string
+  ETC_RAWMTRL_NM?: string
+  CAP_RAWMTRL_NM?: string
+}): string {
+  return [raw.INDIV_RAWMTRL_NM, raw.ETC_RAWMTRL_NM, raw.CAP_RAWMTRL_NM].map(clean).filter(Boolean).join(', ')
 }
 
 export interface ShowMed {
@@ -20,6 +27,8 @@ export interface ShowMed {
   notes: string[]
   /** 없으면 "성분 정보 없음" */
   ingredient?: string
+  /** 영양제의 주원료 밖 원료. 부형제까지 섞여 길어서 성분과 나눠 작게 보인다 (plan.md 106) */
+  other?: string
   /** extraIngredient 칸이 생기기 전에 등록했거나 가족 서버에서 불러온 영양제 */
   mainOnly: boolean
   maker?: string
@@ -30,11 +39,15 @@ export function toShowMed(
 ): ShowMed {
   const maker = clean(med.manufacturer) || undefined
   if (med.kind === 'healthfood') {
-    const ingredient = [med.mainIngredient, med.extraIngredient].map(clean).filter(Boolean).join(', ')
+    const main = clean(med.mainIngredient)
+    const extra = clean(med.extraIngredient)
+    // 주원료가 비어 있으면 나머지라도 성분 자리에 둔다
+    const ingredient = main || extra
     return {
       name: med.itemName,
       notes: [],
       ingredient: ingredient || undefined,
+      other: (main && extra) || undefined,
       mainOnly: med.extraIngredient === undefined && ingredient !== '',
       maker,
     }
